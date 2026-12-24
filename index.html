@@ -4349,7 +4349,7 @@ body {
 
 } )();
 </script>
-<script>window.CM_ASSETS={ext:true,mouse:"assets/mouse.glb",tex:{floor_c:"assets/tex/floor_c.webp",floor_n:"assets/tex/floor_n.webp",floor_r:"assets/tex/floor_r.webp",wall_c:"assets/tex/wall_c.webp",wall_n:"assets/tex/wall_n.webp"}};</script>
+<script>window.CM_ASSETS={ext:true,mouse:"assets/mouse.glb",tex:{floor_c:["assets/tex/floor_c.avif","assets/tex/floor_c.webp"],floor_n:["assets/tex/floor_n.avif","assets/tex/floor_n.webp"],floor_r:["assets/tex/floor_r.avif","assets/tex/floor_r.webp"],wall_c:["assets/tex/wall_c.avif","assets/tex/wall_c.webp"],wall_n:["assets/tex/wall_n.avif","assets/tex/wall_n.webp"]}};</script>
 <script>/* ===== 00-core.js ===== */
 (function(){
 'use strict';
@@ -7592,9 +7592,16 @@ body {
     CHARGE_JUMP_V: 15.6,  // 蓄满后的起跳速度（普通跳 10.5）
     CHARGE_MOVE_CANCEL: 0.5, // 蓄力中推杆超过该幅度 → 直接起跳
     FAST_NORM: 1.05,      // 速度 / MOVE 超过该值视为“太快”（失衡风险）
-    WOBBLE_UP: 2.6,       // 高速猛打方向时失衡累积速度（每秒）
+    WOBBLE_UP: 3.6,       // 高速猛打方向时失衡累积速度（每秒）
     WOBBLE_DOWN: 0.45,    // 失衡恢复速度（每秒，恢复慢 → 连续猛拐会累积到打滑）
     SKID_MULT: 0.55,      // 失衡打滑后保留的速度比例
+    SKID_TIME: 0.5,       // 打滑失控时长：这段时间老鼠掉头往回蹬、刹车减速
+    SKID_DECEL: 26,       // 打滑时刹车的减速度（比松手减速快得多）
+    SLOW_NORM: 0.34,      // 速度 / MOVE 低于该值算“太慢”：瓶盖转速不够，立不稳
+    SLOW_GRACE: 1.25,     // 太慢持续这么久开始晃（发出 slowWarn）
+    SLOW_TIP: 2.2,        // 太慢持续这么久瓶盖歪倒（发出 slowTip，短暂失控）
+    SLOW_CD: 1.1,         // 歪倒后的保护时间
+    FAST_STEER: 2.8,      // 超过常速后转向迟钝的系数（越大高速时方向越沉）
     BRAKE_DECEL: 85,      // 反向刹车减速度
     BRAKE_MIN_SPEED: 2.0  // 低于该速度不触发刹车
   };
@@ -7711,6 +7718,7 @@ body {
       boostT: 0,
       charging: false, charge: 0, chargeFull: false, jumpWasDown: false,
       wobble: 0, skidT: 0, brakeT: 0, brakeLatch: false, fast: 0,
+      slowT: 0, slowWob: 0, slowTipT: 0, slowWarned: false, moved: false,
       falls: 0, respawn: { x: 0, y: 0, z: 0 }
     };
 
@@ -7770,6 +7778,7 @@ body {
       p.boostT = 0;
       p.charging = false; p.charge = 0; p.chargeFull = false; p.jumpWasDown = false;
       p.wobble = 0; p.skidT = 0; p.brakeT = 0; p.brakeLatch = false; p.fast = 0;
+      p.slowT = 0; p.slowWob = 0; p.slowTipT = 0; p.slowWarned = false; p.moved = false;
       p.respawn = { x: level.spawn.x, y: level.spawn.y, z: level.spawn.z };
     };
 
@@ -7785,6 +7794,7 @@ body {
       p.boostT = 0;
       p.charging = false; p.charge = 0; p.chargeFull = false; p.jumpWasDown = false;
       p.wobble = 0; p.skidT = 0; p.brakeT = 0; p.brakeLatch = false;
+      p.slowT = 0; p.slowWob = 0; p.slowTipT = 0; p.slowWarned = false; p.moved = false;
       resetPlatforms();
     };
 
@@ -7970,9 +7980,10 @@ body {
         if (p.charging) maxSpd *= 0.22;                   // 蓄力时几乎站定
         // 速度超过常速时转向变迟钝（惯性）：需要提前打方向或用反向刹车
         var speedNorm0 = spNow / P.MOVE;
-        var steerK = speedNorm0 > 1 ? 1 / (1 + (speedNorm0 - 1) * 2.2) : 1;
+        var steerK = speedNorm0 > 1 ? 1 / (1 + (speedNorm0 - 1) * P.FAST_STEER) : 1;
         var aUse = braking ? (p.surface === 'ice' ? 26 : P.BRAKE_DECEL) : accel * (hasInput ? steerK : 1);
         var dUse = braking ? (p.surface === 'ice' ? 26 : P.BRAKE_DECEL) : decel;
+        if (p.skidT > 0 && p.onGround && !braking) dUse = Math.max(dUse, P.SKID_DECEL);   // 打滑：转身往回蹬着减速
         p.vx = approach(p.vx, mx * maxSpd, (hasInput ? aUse : dUse) * dt);
         p.vz = approach(p.vz, mz * maxSpd, (hasInput ? aUse : dUse) * dt);
       }
@@ -8141,18 +8152,43 @@ body {
         p.wobble = Math.min(1, p.wobble + (P.WOBBLE_UP * steerIn + 0.15) * rate * dt);
         if (p.wobble >= 1) {
           p.vx *= P.SKID_MULT; p.vz *= P.SKID_MULT;
-          p.wobble = 0; p.skidT = 0.45;
+          p.wobble = 0; p.skidT = P.SKID_TIME; p.boostT = 0; // 高速打滑会把加速也甩掉
           emit('skid', { speed: spH });
         }
       } else {
         p.wobble = Math.max(0, p.wobble - P.WOBBLE_DOWN * dt);
       }
 
+      // 低速失衡：瓶盖靠转速立住。跑起来之后磨蹭太久 → 先晃（slowWarn）→ 歪倒（slowTip，短暂失控）
+      if (norm > 0.6) p.moved = true;
+      if (p.slowTipT > 0) p.slowTipT = Math.max(0, p.slowTipT - dt);
+      var slowK = p.onGround && p.stun <= 0 && !p.charging && p.dashT <= 0 && p.skidT <= 0 && p.moved && p.slowTipT <= 0 && norm < P.SLOW_NORM;
+      if (slowK) {
+        p.slowT += dt;
+        if (p.slowT > P.SLOW_GRACE) {
+          p.slowWob = CM.clamp((p.slowT - P.SLOW_GRACE) / (P.SLOW_TIP - P.SLOW_GRACE), 0, 1);
+          if (!p.slowWarned) { p.slowWarned = true; emit('slowWarn', { speed: spH }); }
+          if (p.slowT >= P.SLOW_TIP) {
+            p.slowT = 0; p.slowWob = 0; p.slowWarned = false; p.slowTipT = P.SLOW_CD;
+            p.stun = 0.42; p.vy = Math.max(p.vy, 2.2);
+            p.vx *= 0.4; p.vz *= 0.4;
+            emit('slowTip', { x: p.x, y: p.y, z: p.z });
+          }
+        }
+      } else {
+        if (!slowK) {
+          p.slowT = Math.max(0, p.slowT - dt * 1.6);
+          if (p.slowT <= 0) p.slowWarned = false;
+          p.slowWob = Math.max(0, p.slowWob - dt * 2.5);
+        }
+      }
+
       // 朝向
       var sp2 = p.vx * p.vx + p.vz * p.vz;
       if (sp2 > 0.36 && p.stun <= 0 && !(p.bumpCd > 0)) {      // 被撞飞 / 回弹时保持原来的朝向，不转身
-        var target = Math.atan2(p.vx, p.vz);
-        p.facing = CM.dampAngle(p.facing, target, p.dashT > 0 ? 24 : 14, dt);
+        // 打滑失控：老鼠掉头背对前进方向，像往回蹬一样把速度刹下来
+        var target = Math.atan2(p.vx, p.vz) + (p.skidT > 0 ? Math.PI : 0);
+        p.facing = CM.dampAngle(p.facing, target, p.skidT > 0 ? 26 : (p.dashT > 0 ? 24 : 14), dt);
       }
 
       // 触发区
@@ -9794,17 +9830,20 @@ body {
       if (window.CM_ASSETS.ext && CM.Assets && CM.Assets.track) {
         CM.Assets.track(1);
         t = _hallTex[ck] = new T.Texture();
-        var attempt = function (n) {
-          new T.TextureLoader().load(src, function (loaded) {
+        // src 可以是 [首选, 备用]（如 AVIF → WebP）或单个地址；失败换下一个，网络错误稍等重试
+        var list = (src && src.length !== undefined) ? src : [src];
+        var attempt = function (ci, n) {
+          if (ci >= list.length) { CM.Assets.fail(); return; }
+          new T.TextureLoader().load(list[ci], function (loaded) {
             t.image = loaded.image;
             t.needsUpdate = true;
             CM.Assets.step();
           }, undefined, function () {
-            if (n < 3) setTimeout(function () { attempt(n + 1); }, 700);
-            else CM.Assets.fail();
+            if (n < 2) setTimeout(function () { attempt(ci, n + 1); }, 600);
+            else attempt(ci + 1, 0);
           });
         };
-        attempt(0);
+        attempt(0, 0);
       } else {
         t = _hallTex[ck] = new T.TextureLoader().load(src);
       }
@@ -11520,6 +11559,10 @@ body {
     this.wS = 0; this.wV = 0; this.prone = 0; this.cling = 0; this.drop = 0;
     this.hitT = 9; this.hitA = 0; this.hitF = 0; this.hitS = 0;
     this.stepPh = 0; this.accK = 0; this.prevFwd = 0; this.airK = 0; this.idleT = 0; this.landK = 0;
+    this.spr = {};                 // 二级弹性状态（耳朵 / 手臂 / 尾巴 / 帽尖）：弹簧跟随，动作有惯性不发僵
+    this.twitchT = 1.2;            // 发呆时耳朵随机抖一下
+    this.earTw = 0;
+    this.tipT = 0; this.tipDir = 1; this.slowWobK = 0;
     if (this.parts.root) { this.parts.root.rotation.x = 0; this.parts.root.position.set(0, 0, 0); }
     this.bodyRotX = 0; this.bodyRotZ = 0; this.headRotX = -0.05;
     this.object.visible = true;
@@ -11534,7 +11577,7 @@ body {
     if (this.useGLB) {
       var b = this.bones;
       if (b) {
-        var names = ['body', 'chest', 'head', 'earL', 'earR', 'armL', 'armR', 'tail0', 'tail1', 'tail2', 'scarfL', 'scarfR', 'eyeL', 'eyeR', 'footL', 'footR'];
+        var names = ['body', 'chest', 'head', 'earL', 'earR', 'armL', 'armR', 'tail0', 'tail1', 'tail2', 'scarfL', 'scarfR', 'eyeL', 'eyeR', 'footL', 'footR', 'hatTip'];
         for (var i = 0; i < names.length; i++) {
           var bn = b[names[i]];
           if (!bn) continue;
@@ -11557,6 +11600,19 @@ body {
     this.squashV += v;
   };
 
+  // 二级弹性：给关键部位一个“目标角度”，用带阻尼的弹簧追过去 → 起动、急停、落地、撞击时都有自然的回弹和滞后
+  PlayerRig.prototype._spring = function (key, target, k, c, dt) {
+    var st = this.spr[key];
+    if (!st) st = this.spr[key] = { x: target, v: 0 };
+    st.v += ((target - st.x) * k - st.v * c) * dt;
+    st.x += st.v * dt;
+    return st.x;
+  };
+  PlayerRig.prototype._kickS = function (key, dv, dx) {
+    var st = this.spr[key] || (this.spr[key] = { x: 0, v: 0 });
+    st.v += dv || 0; if (dx) st.x += dx;
+  };
+
   // 受撞反应：身体先顺着惯性冲一下，再被弹回来，眯眼、耳朵贴平
   PlayerRig.prototype.recoil = function (ev, amp) {
     var f = this.object.rotation.y, nx = ev.nx || 0, nz = ev.nz || 0;
@@ -11577,18 +11633,21 @@ body {
       for (var e = 0; e < events.length; e++) {
         var ev = events[e];
         switch (ev.type) {
-          case 'jump': this.kick(-3.0 - (ev.charge || 0) * 2.4); this.wV += 1.6 + (ev.charge || 0) * 9; this.chargeK *= 0.25; this.cling = ev.charge > 0.22 ? 0.6 + ev.charge * 0.4 : 0; break;
-          case 'doubleJump': this.kick(-3.6); this.flipT = 0.5; break;
-          case 'land': this.wV -= CM.clamp((ev.impact || 0) * 0.32, 0, 5.4); this.landK = CM.clamp((ev.impact || 0) / 14, 0, 1); this.kick(2.0 + CM.clamp((ev.impact || 0) / 7, 0, 4)); break;
-          case 'bounce': this.wV += 5; this.kick(-4.4); this.flipT = 0.4; break;
-          case 'hit': this.kick(2.6); this.recoil(ev, 1); break;
-          case 'bump': this.kick(ev.hard ? 2.4 : 1.2); this.recoil(ev, ev.hard ? 1 : CM.clamp(ev.speed / 9, 0.3, 0.7)); break;
-          case 'headBump': this.kick(3.2); this.hitA = 0.6; this.hitT = 0; this.hitF = 0; this.hitS = 0; break;
-          case 'skid': this.kick(2.0); break;
-          case 'brake': this.kick(1.1); break;
+          case 'jump': this.kick(-3.0 - (ev.charge || 0) * 2.4); this.wV += 1.6 + (ev.charge || 0) * 9; this.chargeK *= 0.25; this.cling = ev.charge > 0.22 ? 0.6 + ev.charge * 0.4 : 0;
+            this._kickS('earL', -2.2 - (ev.charge || 0) * 2.5); this._kickS('earR', -2.0 - (ev.charge || 0) * 2.5); this._kickS('hatx', -2.6 - (ev.charge || 0) * 3); this._kickS('t0x', 1.8); this._kickS('t1x', 2.4); this._kickS('t2x', 3.0); break;
+          case 'doubleJump': this.kick(-3.6); this.flipT = 0.5; this._kickS('aLz', 3.0); this._kickS('aRz', 3.0); this._kickS('hatx', -2.0); break;
+          case 'land': { var im = ev.impact || 0; this.wV -= CM.clamp(im * 0.32, 0, 5.4); this.landK = CM.clamp(im / 14, 0, 1); this.kick(2.0 + CM.clamp(im / 7, 0, 4));
+            var ik = CM.clamp(im / 10, 0.25, 1.8); this._kickS('earL', 3.2 * ik); this._kickS('earR', 2.8 * ik); this._kickS('hatx', 5.0 * ik); this._kickS('t2x', 5.5 * ik); this._kickS('t1x', 3.0 * ik); this._kickS('t0x', 1.5 * ik); this._kickS('aLz', 2.2 * ik); this._kickS('aRz', 2.2 * ik); break; }
+          case 'bounce': this.wV += 5; this.kick(-4.4); this.flipT = 0.4; this._kickS('earL', -2.4); this._kickS('earR', -2.4); this._kickS('hatx', -3.5); break;
+          case 'hit': this.kick(2.6); this.recoil(ev, 1); this._kickS('earL', -1.8); this._kickS('earR', -1.8); this._kickS('hatx', 4.0); this._kickS('t0y', 3.0); this._kickS('t1y', 3.5); this._kickS('t2y', 4.0); break;
+          case 'bump': this.kick(ev.hard ? 2.4 : 1.2); this.recoil(ev, ev.hard ? 1 : CM.clamp(ev.speed / 9, 0.3, 0.7)); this._kickS('hatx', ev.hard ? 4.0 : 2.2); this._kickS('earL', -1.2); this._kickS('earR', -1.2); break;
+          case 'headBump': this.kick(3.2); this.hitA = 0.6; this.hitT = 0; this.hitF = 0; this.hitS = 0; this._kickS('earL', 2.2); this._kickS('earR', 2.2); this._kickS('hatx', 3.5); break;
+          case 'skid': this.kick(2.0); this._kickS('aLz', 3.5); this._kickS('aRz', 3.5); this._kickS('earL', -2.4); this._kickS('earR', -2.4); this._kickS('hatx', 3.0); this._kickS('t0y', 3.5); this._kickS('t1y', 4.5); this._kickS('t2y', 5.5); break;
+          case 'brake': this.kick(1.1); this._kickS('hatx', -2.6); this._kickS('t0x', -1.5); this._kickS('t1x', -2.0); break;
           case 'fall': this.hidden = 0.2; break;
           case 'respawn': this.hidden = 0.16; break;
-          case 'goal': this.cheer = 1; this.cheerT = 0; this.kick(-3.4); break;
+          case 'slowTip': this.kick(2.2); this._kickS('earL', -2.0); this._kickS('earR', -2.0); this._kickS('hatx', 3.0); this.tipT = 0.6; this.tipDir = (((t * 3.7) % 1) < 0.5) ? 1 : -1; break;
+          case 'goal': this.cheer = 1; this.cheerT = 0; this.kick(-3.4); this._kickS('earL', -2.5); this._kickS('earR', -2.5); this._kickS('hatx', -3.0); break;
         }
       }
     }
@@ -11645,7 +11704,12 @@ body {
     this.stepPh += (sn > 0.04 ? 6 + sn * 15 + this.boostK * 5 : 0) * dt * fwdSign;
     this.idleT = (p.onGround && sp < 0.2 && !p.charging) ? this.idleT + dt : 0;
     var wob = p.wobble || 0;
-    var wobbleA = Math.sin(t * 26) * wob * 0.13 + Math.sin(t * 17) * this.skidK * 0.16;
+    // 低速失稳：瓶盖转速不够左右晃；歪到极限（slowTip）整只轮子侧翻一下
+    this.slowWobK = CM.damp(this.slowWobK, p.slowWob || 0, 10, dt);
+    if (this.tipT > 0) this.tipT = Math.max(0, this.tipT - dt);
+    var tipK = this.tipT > 0 ? Math.sin((1 - this.tipT / 0.6) * PI) : 0;
+    var slowA = Math.sin(t * (7 + this.slowWobK * 12)) * 0.26 * this.slowWobK + tipK * 0.72 * this.tipDir;
+    var wobbleA = Math.sin(t * 26) * wob * 0.13 + Math.sin(t * 17) * this.skidK * 0.16 - Math.sin(t * 19) * this.skidK * 0.1;
 
     /* ---- 瓶盖滚轮（board 组原点=轮心；绕 X 轴向前滚）---- */
     var board = parts.board;
@@ -11666,7 +11730,7 @@ body {
       parts.root.position.set(0, pv - Math.cos(fa) * pv, -Math.sin(fa) * pv);
     }
     board.rotation.x = this.pitch;
-    board.rotation.z = this.leanZ + wobbleA + (p.surface === 'ice' && sn > 0.4 ? Math.sin(t * 9) * 0.02 : 0);
+    board.rotation.z = this.leanZ + wobbleA + slowA + (p.surface === 'ice' && sn > 0.4 ? Math.sin(t * 9) * 0.02 : 0);
     board.rotation.z += Math.sin(t * 57) * 0.022 * tremble + Math.sin(t * 9) * 0.05 * tremble * tremble;
     // 压扁 / 拉长都以地面为基准：轮底不离地，老鼠跟着轮顶一起升降
     var wsy = 1 + this.wS, flat = CM.clamp(-this.wS / 0.25, 0, 1.2);
@@ -11685,7 +11749,7 @@ body {
     var bob = p.onGround
       ? Math.sin(t * 2.4) * 0.010 + Math.abs(Math.sin(this.stepPh)) * 0.028 * sn - this.landK * 0.045
       : 0.03;
-    var bodyPitch = this.accK * 0.5 + sn * 0.12 + this.dashK * 0.34 + this.boostK * 0.24 - this.brakeK * 0.46 + (p.onGround ? 0 : CM.clamp(-p.vy * 0.012, -0.12, 0.2));
+    var bodyPitch = this.accK * 0.5 + sn * 0.12 + this.dashK * 0.34 + this.boostK * 0.24 - this.brakeK * 0.46 - this.skidK * 0.38 + (p.onGround ? 0 : CM.clamp(-p.vy * 0.012, -0.12, 0.2));
     this.hop = 0;
     if (this.cheer > 0) {
       this.cheerT += dt;
@@ -11698,7 +11762,7 @@ body {
     var hw = this.hitA * Math.exp(-this.hitT * 4.5), hs = Math.sin(this.hitT * 17) * hw;
     bodyPitch += hs * this.hitF * 0.8;
     this.bodyRotX = CM.damp(this.bodyRotX, bodyPitch, 8 + hw * 16, dt);
-    this.bodyRotZ = CM.damp(this.bodyRotZ, -this.leanZ * 0.6 - wobbleA * 1.3 + Math.sin(this.stepPh) * 0.07 * sn + hs * this.hitS * 0.8 + (p.stun > 0 ? Math.sin(t * 38) * 0.16 * (p.stun / 0.5) : 0), 9, dt);
+    this.bodyRotZ = CM.damp(this.bodyRotZ, -this.leanZ * 0.6 - wobbleA * 1.3 - slowA * 0.7 + Math.sin(this.stepPh) * 0.07 * sn + hs * this.hitS * 0.8 + (p.stun > 0 ? Math.sin(t * 38) * 0.16 * (p.stun / 0.5) : 0), 9, dt);
 
     /* ---- 头 / 耳 ---- */
     var headX = -0.05 + Math.sin(t * 1.7) * 0.025 + (this.cheer > 0 ? -0.18 : 0);
@@ -11733,9 +11797,22 @@ body {
     else if (this.cling > 0.3) eyeY = 1.14;
     earFlapL -= hw * 0.9; earFlapR -= hw * 0.9;
     headX += hs * this.hitF * 0.8; headZ += Math.sin(this.hitT * 11) * hw * 0.35;
+    // 耳朵随机抖一下（发呆时更频繁，跑起来偶尔警觉地一竖）
+    this.twitchT -= dt;
+    if (this.twitchT <= 0) {
+      this.twitchT = (this.idleT > 1.6 ? 1.6 : 3.4) + ((t * 7.3) % 1) * 2.6;
+      this.earTw = 1;
+      var twSide = ((t * 3.1) % 1) < 0.5 ? 'earL' : 'earR';
+      this._kickS(twSide, 7.0);
+    }
+    if (this.earTw > 0) this.earTw = Math.max(0, this.earTw - dt * 5);
+    // 耳朵用弹簧跟随：急加速往后贴、刹车往前甩、落地弹两下，左右有一点点错开
+    var sEarL = this._spring('earL', earFlapL, 210, 11, dt);
+    var sEarR = this._spring('earR', earFlapR, 210, 11, dt);
+    var sEarSp = this._spring('earSp', earSpread + this.earTw * 0.18, 90, 12, dt);
 
     if (this.useGLB) {
-      this._applyGLB(p, t, dt, { bodyY: bodyY, earFlapL: earFlapL, earFlapR: earFlapR, earSpread: earSpread, headX: headX, headY: headY, headZ: headZ, stX: stX, stY: stY, sn: sn, eyeY: eyeY });
+      this._applyGLB(p, t, dt, { bodyY: bodyY, earFlapL: sEarL, earFlapR: sEarR, earSpread: sEarSp, headX: headX, headY: headY, headZ: headZ, stX: stX, stY: stY, sn: sn, eyeY: eyeY });
     } else {
       var body = parts.body;
       body.position.y = this.standY + bodyY;
@@ -11808,31 +11885,64 @@ body {
     var ear = p.charging ? pr * (0.3 + ck * 0.75) : 0;                       // 憋劲时耳朵往两边压平
     if (b.earL) poseBone(b.earL, v.earFlapL, 0, -v.earSpread * 0.5 - ear);
     if (b.earR) poseBone(b.earR, v.earFlapR, 0, v.earSpread * 0.5 + ear);
-    // 手臂：走步反向摆臂；失衡时乱划找平衡；上升举起、下落张开；过关欢呼
-    var ph = this.stepPh, wb = (p.wobble || 0) + this.skidK;
+    // 手臂：走步反向摆臂；失衡时乱划找平衡；上升举起、下落张开；急停前伸；发呆时偶尔挥手；过关欢呼
+    var ph2 = this.stepPh, wb = (p.wobble || 0) + this.skidK + (p.slowWob || 0) * 0.6;
+    var fastK = CM.clamp(((p.fast || 0) - 1) / 0.5, 0, 1);
     var lift = -0.32 + sn * 0.3 + this.boostK * 0.35 + this.chargeK * 0.3 - this.brakeK * 0.2 + Math.sin(t * 3.1) * 0.05
-      + this.airK * (p.vy > 0 ? 0.55 : 0.4 + Math.sin(t * 30) * 0.16) + (this.cheer > 0 ? 0.8 + Math.sin(t * 14) * 0.25 : 0);
-    var swing = this.bodyRotX * 0.4 - this.chargeK * 0.45 - Math.max(0, -this.accK) * 0.5;
-    poseBone(b.armL, swing + Math.sin(ph) * 0.42 * sn + Math.sin(t * 23) * wb * 0.7, 0, lift + Math.cos(t * 23) * wb * 0.5);
-    poseBone(b.armR, swing - Math.sin(ph) * 0.42 * sn - Math.sin(t * 23) * wb * 0.7, 0, -lift + Math.cos(t * 23) * wb * 0.5);
+      + this.airK * (p.vy > 0 ? 0.55 : 0.4 + Math.sin(t * 30) * 0.16) + (this.cheer > 0 ? 0.8 : 0);
+    // 高速：双臂张开压住重心；越快越张开，还跟着晃
+    lift += fastK * (0.42 + 0.1 * Math.sin(t * 8.5)) + this.skidK * 0.55;
+    var swing = this.bodyRotX * 0.4 - this.chargeK * 0.45 - Math.max(0, -this.accK) * 0.5 - this.brakeK * 0.35 + this.skidK * 0.55;
+    // 发呆：呼吸轻摆 + 每隔一会儿抬起右手挥一挥
+    var idleK = this.idleT > 1.6 ? Math.min(1, (this.idleT - 1.6) * 1.4) : 0;
+    var waveK = 0, waveY = 0;
+    if (idleK > 0) {
+      waveK = CM.clamp(Math.sin((this.idleT - 2.2) * 1.1) * 2.2, 0, 1);
+      waveY = Math.sin(t * 10) * 0.5 * waveK;
+    }
+    var liftL = lift, liftR = lift + waveK * 0.95;
+    if (this.cheer > 0) { liftL += Math.sin(this.cheerT * 12) * 0.28; liftR -= Math.sin(this.cheerT * 12) * 0.28; }
+    if (p.stun > 0) { var sk2 = p.stun / 0.5; liftL += Math.sin(t * 31) * 0.45 * sk2; liftR += Math.sin(t * 27 + 1) * 0.45 * sk2; }
+    var wig = Math.sin(t * 23), wig2 = Math.cos(t * 23);
+    var swL = swing + Math.sin(ph2) * 0.42 * sn + Math.sin(t * 23) * wb * 0.7;
+    var swR = swing - Math.sin(ph2) * 0.42 * sn - Math.sin(t * 23) * wb * 0.7;
+    var lzL = liftL + wig2 * wb * 0.5, lzR = -liftR + wig2 * wb * 0.5;
+    // 弹簧让手臂的甩动有滞后和回弹（起跳时往上甩、落地往下压一下再弹回来）
+    swL = this._spring('aLx', swL, 170, 15, dt); swR = this._spring('aRx', swR, 170, 15, dt);
+    lzL = this._spring('aLz', lzL, 150, 13, dt); lzR = this._spring('aRz', lzR, 150, 13, dt);
+    poseBone(b.armL, swL + Math.sin(t * 3.7) * 0.03 * idleK, 0, lzL);
+    poseBone(b.armR, swR + Math.sin(t * 3.7 + 1) * 0.03 * idleK, waveY, lzR);
     // 脚：踩着轮面倒腾小碎步（被轮面带着往前 → 抬起 → 收回来），空中蹬腿，刹车时双脚前撑
     // 抱住轮子：两只手从两侧往下扒住瓶盖
     if (pr > 0.02) this._hug(b, pr);
-    this._foot(b.footL, ph, sn, 1);
-    this._foot(b.footR, ph + PI, sn, -1);
-    // 围巾飘带（向身后飘起）
-    var stx = 0.08 + sn * 0.3 + this.dashK * 0.25 + this.boostK * 0.3 + Math.max(0, -p.vy) * 0.008 - Math.max(0, p.vy) * 0.003;
-    poseBone(b.scarfL, stx + Math.sin(t * 6) * 0.1, 0, 0.08 + Math.sin(t * 4.2) * 0.12);
-    poseBone(b.scarfR, stx + Math.sin(t * 6 + 1.7) * 0.1, 0, -0.08 - Math.sin(t * 4.2 + 1.3) * 0.12);
-    // 尾巴：三节链条波浪摆动（静止姿态已经是向后翘起的，这里只叠小幅摆动）
+    this._foot(b.footL, ph2, sn, 1);
+    this._foot(b.footR, ph2 + PI, sn, -1);
+    // 围巾飘带（向身后飘起，速度越快越平，急停时甩到前面）
+    var stx = 0.08 + sn * 0.3 + this.dashK * 0.25 + this.boostK * 0.3 + Math.max(0, -p.vy) * 0.008 - Math.max(0, p.vy) * 0.003 - this.brakeK * 0.25;
+    var stW = 0.1 + sn * 0.08 + this.boostK * 0.1;
+    poseBone(b.scarfL, this._spring('scL', stx + Math.sin(t * 6) * stW, 130, 10, dt), 0, 0.08 + Math.sin(t * 4.2) * 0.12);
+    poseBone(b.scarfR, this._spring('scR', stx + Math.sin(t * 6 + 1.7) * stW, 130, 10, dt), 0, -0.08 - Math.sin(t * 4.2 + 1.3) * 0.12);
+    // 尾巴：三节链条，节节带弹簧滞后；转身甩向弯外、加速后拖、急停前甩、失衡乱鞭、发呆慢慢摇
+    var turnK = CM.clamp(this.leanZ / 0.34, -1, 1);
+    var tailSpeed = 1.9 + sn * 3.2 + fastK * 2.0;
     for (var q = 0; q < 3; q++) {
       var bn = b['tail' + q];
       if (!bn) continue;
-      var ty = Math.sin(t * 2.2 - q * 0.9) * 0.2;
-      var tx = Math.sin(t * 3.1 - q * 1.1) * 0.1 + sn * 0.1 - this.brakeK * 0.1;
-      var tz = Math.sin(t * 1.9 - q * 0.7) * 0.12 + (q === 0 ? 0.06 : 0);
-      poseBone(bn, tx, ty, tz);
+      var lvl = (q + 1) / 3;
+      var wag = Math.sin(t * tailSpeed - q * 0.95) * (0.10 + sn * 0.16 + fastK * 0.1)
+        + Math.sin(t * 1.35 - q * 0.6) * 0.16 * (0.35 + idleK * 0.65)          // 发呆时的慢摇
+        + Math.sin(t * 2.6 - q * 0.8) * 0.10;
+      var ty = wag - turnK * (0.42 + 0.3 * lvl) + wig * wb * 0.55 * lvl;
+      var tx = Math.sin(t * 3.1 - q * 1.1) * 0.07 + sn * (0.08 + 0.08 * lvl) - this.brakeK * 0.22 * lvl
+        + this.airK * CM.clamp(-p.vy * 0.015, -0.18, 0.22) * lvl + Math.cos(t * 23) * wb * 0.3 * lvl;
+      var tz = Math.sin(t * 1.9 - q * 0.7) * 0.09 + (q === 0 ? 0.06 : 0) - this.boostK * 0.1 * lvl + Math.sin(t * 5.2 - q) * 0.03;
+      var kT = 190 - q * 55, cT = 10 - q * 1.2;
+      poseBone(bn, this._spring('t' + q + 'x', tx, kT, cT, dt), this._spring('t' + q + 'y', ty, kT, cT, dt), this._spring('t' + q + 'z', tz, kT, cT, dt));
     }
+    // 圣诞帽帽尖：跟着加速后仰、刹车前甩、落地压一下再弹起（独立骨骼，弹性比头和身体慢半拍）
+    var hatTgtX = -0.10 - this.accK * 0.5 - sn * 0.16 - this.boostK * 0.22 + this.brakeK * 0.4 - this.airK * CM.clamp(p.vy * 0.03, -0.3, 0.3) + this.cheer * Math.sin(this.cheerT * 9) * 0.18;
+    var hatTgtZ = -this.bodyRotZ * 0.6 + Math.sin(t * 2.1) * 0.08 + wig * wb * 0.45 + Math.sin(t * 2.6) * 0.05;
+    if (b.hatTip) poseBone(b.hatTip, this._spring('hatx', hatTgtX, 260, 9, dt), 0, this._spring('hatz', hatTgtZ, 230, 8, dt));
     // 眨眼（眼骨沿自身 Y 轴压扁）
     if (b.eyeL) b.eyeL.scale.y = CM.damp(b.eyeL.scale.y, v.eyeY, 28, dt);
     if (b.eyeR) b.eyeR.scale.y = b.eyeL ? b.eyeL.scale.y : v.eyeY;
@@ -12072,12 +12182,15 @@ body {
     var p = G.sim.player;
     var norm = p.fast || 0;
     var wob = p.wobble || 0;
-    var show = norm > 1.02 || wob > 0.02;
+    var slw = p.slowWob || 0;
+    var show = norm > 1.02 || wob > 0.02 || slw > 0.02;
     el.classList.toggle('show', show);
     if (!show) return;
     var fill = $('hud-balance-fill');
-    if (fill) fill.style.transform = 'scaleX(' + CM.clamp(Math.max((norm - 1) / 0.5, wob), 0, 1).toFixed(3) + ')';
-    el.classList.toggle('danger', wob > 0.55);
+    if (fill) fill.style.transform = 'scaleX(' + CM.clamp(Math.max((norm - 1) / 0.5, wob, slw), 0, 1).toFixed(3) + ')';
+    var lb = el.querySelector ? el.querySelector('.hb-label') : null;
+    if (lb) lb.textContent = (slw > 0.02 && norm <= 1.02) ? '太慢' : '高速';
+    el.classList.toggle('danger', wob > 0.55 || slw > 0.55);
     el.classList.toggle('skid', (p.skidT || 0) > 0);
   }
   // 跳跃键蓄力环
@@ -12409,6 +12522,8 @@ body {
       case 'chargeFull': CM.Audio.play('chargeFull'); CM.Audio.squeak('strain'); haptic(15); break;
       case 'brake': CM.Audio.play('brake'); CM.Audio.squeak('effort'); hideHint(); break;
       case 'skid': CM.Audio.play('skid'); CM.Audio.squeak('panic'); showToast('打滑啦！高速转弯要收着点，或按反方向刹车 🛑'); break;
+      case 'slowWarn': CM.Audio.play('creak'); CM.Audio.squeak('strain'); showToast('太慢啦，瓶盖要歪了！'); break;
+      case 'slowTip': hitStop(0.06); CM.Audio.play('skid'); CM.Audio.squeak('oof'); haptic([25, 30, 25]); showToast('踩太慢，瓶盖歪倒！'); break;
       case 'dash': CM.Audio.play('dash'); CM.Audio.squeak('effort'); hideHint(); break;
       case 'boost': CM.Audio.play('boost'); CM.Audio.squeak('whee'); hideHint(); showToast('加速带！速度提升 ⚡'); break;
       case 'wind': CM.Audio.play('wind'); hideHint(); showToast('逆风带：顶着风往前走，或按冲刺冲过去 🌬'); break;
