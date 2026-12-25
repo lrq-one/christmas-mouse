@@ -2,6 +2,12 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<link rel="preload" as="fetch" href="assets/mouse.glb" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/tex/floor_c.avif" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/tex/floor_n.avif" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/tex/floor_r.avif" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/tex/wall_c.avif" crossorigin>
+<link rel="preload" as="image" type="image/avif" href="assets/tex/wall_n.avif" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -294,25 +300,20 @@ body {
   background: radial-gradient(ellipse at 50% 46%, rgba(20, 8, 4, 0) 42%, rgba(16, 6, 4, 0.34) 78%, rgba(10, 4, 2, 0.62) 100%);
 }
 
-/* ---------- 高速 / 平衡指示 ---------- */
-.hud-balance {
-  position: absolute; left: 50%; bottom: calc(74px + var(--sab)); transform: translateX(-50%) translateY(6px);
-  display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 12px; border-radius: 999px;
-  background: rgba(20, 10, 8, 0.62); border: 1px solid rgba(255, 200, 120, 0.35);
-  opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease; pointer-events: none;
-  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-}
-.hud-balance.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-.hb-label { font-size: 11.5px; font-weight: 800; color: #ffe2b0; letter-spacing: 0.08em; }
-.hb-track { width: 112px; height: 8px; border-radius: 999px; background: rgba(255, 240, 220, 0.18); overflow: hidden; }
-.hb-track i {
-  display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(0);
-  background: linear-gradient(90deg, #ffd24a 0%, #ff9a3a 55%, #ff4a3a 100%); border-radius: 999px;
-  transition: transform 0.1s linear;
-}
-.hud-balance.danger { border-color: rgba(255, 90, 70, 0.9); animation: hbPulse 0.35s ease infinite alternate; }
-.hud-balance.skid .hb-label { color: #ff8a7a; }
-@keyframes hbPulse { from { box-shadow: 0 0 0 rgba(255, 80, 60, 0); } to { box-shadow: 0 0 14px rgba(255, 80, 60, 0.65); } }
+/* ---------- 芝士能量 / 连击 / 狂热 ---------- */
+.hud-fever { display: flex; align-items: center; gap: 5px; margin-top: 5px; font-size: 12px; line-height: 1; }
+.hf-track { flex: 1; height: 7px; border-radius: 999px; background: rgba(90, 40, 20, 0.2); overflow: hidden; }
+.hf-track i { display: block; height: 100%; width: 100%; transform-origin: 0 50%; transform: scaleX(0); border-radius: 999px; background: linear-gradient(90deg, #ffb52e, #ffd84a); }
+.hud-fever.near .hf-track { box-shadow: 0 0 8px rgba(255, 180, 40, 0.9); }
+.hud-fever.on .hf-track i { background: linear-gradient(90deg, #ff5a2e, #ffd84a); }
+.hud-combo { position: absolute; right: 18px; top: 32%; display: flex; flex-direction: column; align-items: flex-end; opacity: 0; transition: opacity 0.18s ease; pointer-events: none; color: #ffe27a; font-weight: 900; }
+.hud-combo.show { opacity: 1; }
+.hud-combo b { font-size: 40px; line-height: 0.95; font-variant-numeric: tabular-nums; -webkit-text-stroke: 5px #6b2410; paint-order: stroke fill; }
+.hud-combo span { font-size: 13px; letter-spacing: 0.12em; -webkit-text-stroke: 3px #6b2410; paint-order: stroke fill; }
+.hud-combo i { display: block; width: 58px; height: 4px; margin-top: 5px; border-radius: 999px; background: #ffd84a; transform-origin: 100% 50%; transform: scaleX(var(--left, 0)); }
+.hud-combo.bump b { animation: giftPop 0.2s ease; }
+#app .hud-vignette { transition: box-shadow 0.3s ease; }
+#app.fever .hud-vignette { box-shadow: inset 0 0 70px 8px rgba(255, 176, 40, 0.5); }
 
 /* ---------- 受击红晕 ---------- */
 .hit-vignette {
@@ -420,7 +421,7 @@ body {
   text-shadow: 0 0 18px rgba(255, 190, 60, 0.95), 0 2px 0 #b87a10, 0 4px 0 rgba(120, 70, 8, 0.6);
   animation: starPop 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
 }
-.result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .result-cell {
   display: flex; flex-direction: column; gap: 1px; text-align: left; padding: 7px 11px 8px;
   border-radius: 14px; background: rgba(214, 40, 57, 0.07); border: 1px solid rgba(214, 40, 57, 0.14);
@@ -487,7 +488,7 @@ body {
   .panel-title { font-size: 20px; margin-top: 4px; }
   .panel > .btn { padding: 10px 16px; font-size: 15.5px; }
   .panel-result { width: min(640px, 88vw); }
-  .panel-result .result-grid { grid-template-columns: repeat(4, 1fr); }
+  .panel-result .result-grid { grid-template-columns: repeat(6, 1fr); }
   .result-stars { margin: -4px 0 -2px; }
   .rstar { width: 40px; height: 40px; line-height: 40px; font-size: 34px; }
   .result-btns .btn { padding: 10px 10px; font-size: 14px; }
@@ -569,7 +570,7 @@ body {
 .hud-progress::after { content: "🎄"; position: absolute; right: -25px; top: 50%; transform: translateY(-54%); font-size: 18px; }
 
 /* 竖屏：进度条放到关卡卡片下面；横屏：操作提示不压住右下角按钮 */
-@media (orientation: portrait) { .hud-progress { top: calc(106px + var(--sat)); width: min(56vw, 280px); } }
+@media (orientation: portrait) { .hud-progress { top: calc(124px + var(--sat)); width: min(56vw, 280px); } }
 @media (orientation: landscape) { .hud-hint { max-width: calc(100vw - 440px); white-space: normal; text-align: center; } }
 
 /* ---------- 红心 / 倒下 ---------- */
@@ -646,13 +647,14 @@ body {
         <div class="hud-gifts" id="hud-gifts"><span class="gift-ico">🎁</span> <b id="hud-gift-count">0</b><span class="hud-gift-total">/<span id="hud-gift-total">0</span></span>
           <span class="hud-time" id="hud-time">00:00.0</span>
         </div>
+        <div id="hud-fever" class="hud-fever" aria-hidden="true"><span>🧀</span><div class="hf-track"><i id="hud-fever-fill"></i></div></div>
       </div>
       <button id="btn-pause" class="btn-round" aria-label="暂停">❚❚</button>
     </div>
     <div class="hud-progress" aria-hidden="true"><div class="hud-progress-track"><i id="hud-progress-fill"></i><b id="hud-progress-mark" class="hud-progress-mark"></b></div></div>
     <div id="hud-intro" class="hud-intro"><b id="hud-intro-name"></b><span id="hud-intro-sub"></span></div>
     <div id="hud-toast" class="hud-toast"></div>
-    <div id="hud-balance" class="hud-balance" aria-hidden="true"><span class="hb-label">高速</span><div class="hb-track"><i id="hud-balance-fill"></i></div></div>
+    <div id="hud-combo" class="hud-combo" aria-hidden="true"><b id="hud-combo-n">0</b><span>连击</span><i></i></div>
     <div id="joystick" class="joystick"><div class="joystick-ring"></div><div id="joystick-knob" class="joystick-knob"></div></div>
     <button id="btn-dash" class="dash-btn" aria-label="冲刺"><span>冲</span><i class="dash-cool"></i></button>
     <button id="btn-jump" class="jump-btn" aria-label="跳跃"><span>跳</span></button>
@@ -699,6 +701,8 @@ body {
         <div class="result-cell"><span class="rc-label">用时</span><span class="rc-val" id="result-time">00:00.0</span></div>
         <div class="result-cell"><span class="rc-label">礼物</span><span class="rc-val" id="result-gifts">0/0</span></div>
         <div class="result-cell"><span class="rc-label">掉落</span><span class="rc-val" id="result-falls">0 次</span></div>
+        <div class="result-cell"><span class="rc-label">芝士</span><span class="rc-val" id="result-cheese">0/0</span></div>
+        <div class="result-cell"><span class="rc-label">最高连击</span><span class="rc-val" id="result-combo">×0</span></div>
         <div class="result-cell"><span class="rc-label">最佳用时</span><span class="rc-val" id="result-best">--:--</span></div>
       </div>
       <div class="result-new" id="result-new">✨ 新纪录！</div>
@@ -4824,12 +4828,20 @@ body {
   var stepAcc = 0, stepSide = 0;
   A.steps = function (sn, dt) {
     if (!A.ready || !A.sfxOn || sn < 0.08) { stepAcc = 0; return; }
-    stepAcc += (6 + sn * 15) * dt / Math.PI;
+    stepAcc += (5 + sn * 8) * dt / Math.PI;
     if (stepAcc < 1) return;
     stepAcc -= 1; stepSide = 1 - stepSide;
     var t = A.ctx.currentTime + 0.005;
     noise(t, 0.022, 0.035 + sn * 0.02, stepSide ? 3100 : 2600);
     tone(stepSide ? 1180 : 1020, t, 0.028, { type: 'triangle', vol: 0.014 });
+  };
+
+  // 芝士：连击越高音越高，一路吃过去就是一段上行的小旋律
+  var PENTA = [0, 2, 4, 7, 9];
+  A.cheese = function (combo) {
+    if (!A.ready || !A.sfxOn) return;
+    var n = Math.min(19, Math.max(0, (combo || 1) - 1)), f = 659.25 * Math.pow(2, (PENTA[n % 5] + 12 * Math.floor(n / 5)) / 24), t = A.ctx.currentTime + 0.004;
+    tone(f, t, 0.13, { type: 'triangle', vol: 0.085 }); tone(f * 2, t, 0.09, { type: 'sine', vol: 0.03 });
   };
 
   A.play = function (name) {
@@ -4960,11 +4972,18 @@ body {
         tone(170, now, 0.2, { type: 'sawtooth', vol: 0.06, slideTo: 90 });
         clank(now + 0.03, 0.6);
         break;
-      case 'skid':                       // 失衡打滑：长刮擦 + 连续磕碰
-        scrape(now, 0.36, 0.14, 1500);
-        tone(520, now, 0.24, { type: 'square', vol: 0.05, slideTo: 170 });
-        clank(now + 0.06, 0.8); clank(now + 0.16, 0.5);
+      case 'stomp':                      // 踩扁铁皮玩具：“噗叽”+ 弹簧
+        noise(now, 0.07, 0.2, 900); tone(240, now, 0.09, { type: 'square', vol: 0.08, slideTo: 90 }); tone(210, now + 0.05, 0.26, { type: 'triangle', vol: 0.15, slideTo: 900 }); tone(1900, now + 0.02, 0.2, { type: 'sine', vol: 0.03, slideTo: 1500 });
         break;
+      case 'smash':                      // 撞碎：木头 + 零件四溅
+        noise(now, 0.12, 0.26, 700); tone(130, now, 0.18, { type: 'sine', vol: 0.24, slideTo: 60 });
+        for (i = 0; i < 5; i++) tone(1500 + Math.random() * 1700, now + 0.05 + i * 0.045, 0.12, { type: 'triangle', vol: 0.035 });
+        break;
+      case 'fever':                      // 芝士狂热：一串上行号角
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (q, k) { tone(q, now + k * 0.07, 0.34, { type: 'triangle', vol: 0.12 }); tone(q * 2, now + k * 0.07, 0.24, { type: 'sine', vol: 0.05 }); });
+        noise(now, 0.4, 0.06, 4200);
+        break;
+      case 'feverEnd': tone(880, now, 0.3, { type: 'triangle', vol: 0.08, slideTo: 420 }); break;
       default:
         return;
     }
@@ -7068,6 +7087,33 @@ body {
     return grp;
   }
 
+  /* 芝士块：三角切块 + 小孔（实例化绘制，整关只占一次绘制调用） */
+  function cheeseMesh(n) {
+    var b = new GeoBatch(), sh = new T.Shape(); sh.moveTo(-0.17, -0.12); sh.lineTo(0.17, -0.12); sh.lineTo(0.17, 0.13); sh.closePath();
+    b.add(new T.ExtrudeGeometry(sh, { depth: 0.17, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2 }), { z: -0.085 }, 0xffc02e);
+    [[0.09, -0.02, 0.040], [-0.02, -0.07, 0.026], [0.12, 0.06, 0.022]].forEach(function (q) { b.add(sph(q[2], 8, 6), { x: q[0], y: q[1], z: 0.1, sz: 0.35 }, 0xd98a10); b.add(sph(q[2], 8, 6), { x: q[0] - 0.02, y: q[1], z: -0.1, sz: 0.35 }, 0xd98a10); });
+    var g = b.build(matFor('glossy')).geometry, m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0, emissive: 0x7a4300, emissiveIntensity: 0.55 });
+    m._worldOwned = true;
+    var im = new T.InstancedMesh(g, m, n); im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; im.name = 'cheese';
+    return im;
+  }
+  /* 发条玩具兵：胡桃夹子造型，背后有转动的发条钥匙，走路左右摇 */
+  function buildSoldier() {
+    var g = new T.Group(), bd = new T.Group(), b = new GeoBatch(), k = new GeoBatch(), sx; g.name = 'soldier';
+    b.add(cyl(0.17, 0.2, 0.3, 18), { y: 0.33 }, 0xc4222c); b.add(cyl(0.205, 0.205, 0.05, 18), { y: 0.2 }, 0xf0b93a); b.add(box(0.05, 0.27, 0.02), { y: 0.34, z: 0.178, rx: -0.1 }, 0xfff1d6);
+    for (sx = -1; sx <= 1; sx += 2) {
+      b.add(cyl(0.07, 0.08, 0.13, 12), { x: 0.09 * sx, y: 0.115 }, 0x24304f); b.add(sph(0.095, 12, 8), { x: 0.09 * sx, y: 0.05, z: 0.035, sy: 0.55, sz: 1.35 }, 0x1b1613);
+      b.add(sph(0.058, 10, 8), { x: 0.2 * sx, y: 0.45 }, 0xf0b93a); b.add(cyl(0.045, 0.04, 0.2, 10), { x: 0.225 * sx, y: 0.345, rz: 0.12 * sx }, 0xc4222c); b.add(sph(0.045, 10, 8), { x: 0.24 * sx, y: 0.235 }, 0xfff1d6);
+      b.add(sph(0.026, 8, 6), { x: 0.062 * sx, y: 0.6, z: 0.142 }, 0x15100e); b.add(sph(0.034, 8, 6), { x: 0.095 * sx, y: 0.555, z: 0.125, sz: 0.5 }, 0xf08a7a);
+      b.add(box(0.08, 0.022, 0.03), { x: 0.055 * sx, y: 0.648, z: 0.142, rz: -0.38 * sx }, 0x2a1a12);
+    }
+    b.add(sph(0.155, 18, 12), { y: 0.575, sy: 0.92 }, 0xf6cfa4); b.add(box(0.11, 0.05, 0.04), { y: 0.515, z: 0.14 }, 0xffffff); b.add(sph(0.03, 8, 6), { y: 0.572, z: 0.158 }, 0xf0a184);
+    b.add(cyl(0.142, 0.15, 0.17, 18), { y: 0.755 }, 0x1d1a22); b.add(cyl(0.156, 0.156, 0.035, 18), { y: 0.675 }, 0xf0b93a); b.add(sph(0.036, 10, 8), { y: 0.76, z: 0.148 }, 0xf0b93a);
+    k.add(cyl(0.018, 0.018, 0.12, 8), { rx: PI / 2 }, 0xf0b93a); for (sx = -1; sx <= 1; sx += 2) k.add(tor(0.06, 0.02, 6, 14), { x: 0.068 * sx, z: -0.07 }, 0xf0b93a);
+    bd.add(b.build(matFor('glossy'))); var key = k.build(matFor('metal')); key.position.set(0, 0.36, -0.23); bd.add(key); g.add(bd);
+    g.userData = { body: bd, key: key }; return g;
+  }
+
   function buildBouncePad() {
     var grp = new T.Group(); grp.name = 'bouncePad';
     var lb = new GeoBatch();
@@ -7275,7 +7321,7 @@ body {
     addRockIsland: addRockIsland, addFence: addFence, addPresentPile: addPresentPile,
     addVillage: addVillage, addCrystal: addCrystal,
     addProp: addProp,
-    buildGiftPickup: buildGiftPickup, buildBouncePad: buildBouncePad, buildSpinner: buildSpinner,
+    cheeseMesh: cheeseMesh, buildSoldier: buildSoldier, buildGiftPickup: buildGiftPickup, buildBouncePad: buildBouncePad, buildSpinner: buildSpinner,
     buildSnowball: buildSnowball, buildGoal: buildGoal, buildBalloon: buildBalloon,
     disposeObject: disposeObject
   };
@@ -7375,7 +7421,7 @@ body {
         '    if (d < best) { best = d; rb = r; }',
         '  }',
         // 眼睛周围不长毛，脸部毛短（vObj 是绑定姿态坐标，眼睛中心固定）
-        '  vec3 eq = (vec3(abs(vObj.x), vObj.y, vObj.z) - vec3(0.118, 1.56, 0.222)) / vec3(0.066, 0.074, 0.09);',
+        '  vec3 eq = (vec3(abs(vObj.x), vObj.y, vObj.z) - vec3(0.120, 1.547, 0.222)) / vec3(0.072, 0.083, 0.094);',
         '  float ed = length(eq);',
         '  if (ed < 1.0) discard;',
         '  float len = (0.45 + 0.55 * rb.x) * mix(0.35, 1.0, smoothstep(1.0, 1.9, ed));',
@@ -7384,7 +7430,7 @@ body {
         '  vec3 N = normalize(vWN); vec3 V = normalize(vWV);',
         '  float wrap = clamp(dot(N, normalize(uSunDir)) * 0.62 + 0.38, 0.0, 1.0);',
         '  vec3 amb = mix(uGround, uSky, N.y * 0.5 + 0.5);',
-        '  float ao = mix(0.70, 1.08, uK);',
+        '  float ao = mix(0.74, 1.10, uK);',
         '  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);',
         '  vec3 lo = h33(floor(vObj * 21.0));',
         '  vec3 base = uColor * (0.93 + 0.12 * rb.y + 0.05 * lo.x);',
@@ -7459,11 +7505,11 @@ body {
             m.color.setRGB(m.name === 'cap_edge' ? 0.50 : 0.40, 0.012, 0.018);
           }
           if (m.name === 'paw_skin') { m.color.setRGB(0.58, 0.215, 0.17); m.roughness = 0.6; }
-          if (o.name.indexOf('earOuter') === 0 && m.name === 'fur_beige') { m = o.material = m.clone(); m.name = 'ear_felt'; m.color.setRGB(0.44, 0.265, 0.13); m.roughness = 1; }
+          if (o.name.indexOf('earOuter') === 0 && m.name === 'fur_beige') { m = o.material = m.clone(); m.name = 'ear_felt'; m.color.setRGB(0.55, 0.35, 0.19); m.roughness = 1; }
           if (m.name && m.name.indexOf('fur_') === 0 && o.name !== 'muzzle' && o.name.indexOf('earOuter') !== 0) {
             // 把 Blender 的暖米色提到奶油色，避免暖橙灯光 + ACES 压成棕色
-            if (m.name === 'fur_beige') { m.color.setRGB(0.70, 0.455, 0.235); }
-            else if (m.name === 'fur_light') { m.color.setRGB(0.84, 0.64, 0.42); }
+            if (m.name === 'fur_beige') { m.color.setRGB(0.86, 0.60, 0.355); }
+            else if (m.name === 'fur_light') { m.color.setRGB(0.95, 0.78, 0.56); }
             else if (m.name === 'fur_paw') { m.color.setRGB(0.80, 0.55, 0.36); m.emissive = new T.Color(0.01, 0.008, 0.005); }
             else if (m.name === 'fur_tail') { m.color.setRGB(0.85, 0.60, 0.52); m.emissive = new T.Color(0.06, 0.04, 0.035); }
             m.roughness = 0.95;
@@ -7591,19 +7637,13 @@ body {
     CHARGE_TIME: 0.62,    // 站定按住跳跃键蓄满所需时间
     CHARGE_JUMP_V: 15.6,  // 蓄满后的起跳速度（普通跳 10.5）
     CHARGE_MOVE_CANCEL: 0.5, // 蓄力中推杆超过该幅度 → 直接起跳
-    FAST_NORM: 1.05,      // 速度 / MOVE 超过该值视为“太快”（失衡风险）
-    WOBBLE_UP: 2.6,       // 高速猛打方向时失衡累积速度（每秒）
-    WOBBLE_DOWN: 0.45,    // 失衡恢复速度（每秒，恢复慢 → 连续猛拐会累积到打滑）
-    SKID_MULT: 0.55,      // 失衡打滑后保留的速度比例
-    FAST_STEER: 2.2,      // 超过常速后转向迟钝的系数
-    TILT_MAX: 0.52,       // 瓶盖倾斜超过这个角度（弧度）就立不住、翻倒
-    TILT_FALL: 3.4,       // 倒摆：歪过临界就自己越倒越快（要靠往反方向找平衡）
-    TILT_STABLE: 0.38,    // 这个角度以内还能靠回正力矩稳住
-    TILT_K: 5.0,          // 小角度时的回正力矩（站着、轻晃都能自己回中间）
-    TILT_DAMP: 0.95,      // 阻尼：小 → 歪过去会晃回来、来回倒；大 → 一次到位、显僵硬
-    TILT_TURN: 2.8,       // 转弯/绕圈时往弯内倒的力度
-    TILT_INPUT: 5.2,      // 侧向推杆带来的倒向
-    TILT_TIP_CD: 1.15,    // 翻倒后的保护时间（重新站起来）
+    CHEESE_R: 0.85,       // 吃到芝士的半径
+    COMBO_TIME: 2.6,      // 连击保持时间（秒）
+    FEVER_GAIN: 1 / 26,   // 每块芝士攒的狂热能量
+    FEVER_TIME: 6.5,      // 芝士狂热持续时间
+    FEVER_PULL: 4.2,      // 狂热时吸芝士的半径
+    STOMP_V: 12.2,        // 踩扁发条兵后弹起的速度
+    TOY_R: 0.36, TOY_H: 0.82,
     BRAKE_DECEL: 85,      // 反向刹车减速度
     BRAKE_MIN_SPEED: 2.0  // 低于该速度不触发刹车
   };
@@ -7637,6 +7677,12 @@ body {
     var f = Math.abs(((u % 2) + 2) % 2 - 1); // 1→0→1
     var k = 1 - f;
     return { x: s.a.x + dx * k, y: s.a.y + dy * k, z: s.a.z + dz * k };
+  };
+  // 发条玩具兵：在台子上来回巡逻；dir 是当前行进方向（±1）
+  CM.toyPos = function (t, c) {
+    var u = t / c.period + (c.phase || 0); u -= Math.floor(u);
+    var f = u < 0.5 ? u * 4 - 1 : 3 - u * 4;
+    return { x: c.x + (c.axis === 'x' ? f * c.amp : 0), y: c.y, z: c.z + (c.axis === 'z' ? f * c.amp : 0), dir: u < 0.5 ? 1 : -1 };
   };
   // 摆锤彩球：吊点在 (x, y+h, z)，沿 x 方向摆动
   CM.pendulumAngle = function (t, s) {
@@ -7704,6 +7750,8 @@ body {
       var lr = ls[i].r || 0.26;
       sim.loose.push({ def: ls[i], r: lr, ox: ls[i].x, oy: ls[i].y + lr, oz: ls[i].z, x: ls[i].x, y: ls[i].y + lr, z: ls[i].z, vx: 0, vy: 0, vz: 0, cd: 0, rest: true });
     }
+    sim.cheese = (level.cheese || []).map(function (c) { return { ox: c.x, oy: c.y, oz: c.z, x: c.x, y: c.y, z: c.z, taken: false }; });
+    sim.soldiers = (level.soldiers || []).map(function (c) { return { def: c, dead: false }; });
     var gf = level.gifts || [];
     for (i = 0; i < gf.length; i++) sim.gifts.push({ x: gf[i].x, y: gf[i].y, z: gf[i].z, taken: false });
     var cp = level.checkpoints || [];
@@ -7719,8 +7767,8 @@ body {
       dashT: 0, dashCd: 0, dashX: 0, dashZ: 0,
       boostT: 0,
       charging: false, charge: 0, chargeFull: false, jumpWasDown: false,
-      wobble: 0, skidT: 0, brakeT: 0, brakeLatch: false, fast: 0,
-      tilt: 0, tiltV: 0, tipT: 0, tipDir: 1,
+      brakeT: 0, brakeLatch: false, fast: 0,
+      cheese: 0, combo: 0, comboT: 0, maxCombo: 0, energy: 0, fever: 0, stomps: 0,
       falls: 0, respawn: { x: 0, y: 0, z: 0 }
     };
 
@@ -7767,6 +7815,10 @@ body {
       for (i = 0; i < sim.checkpoints.length; i++) sim.checkpoints[i].active = false;
       for (i = 0; i < sim.traps.length; i++) sim.traps[i].snapT = 0;
       for (i = 0; i < sim.loose.length; i++) { var lb = sim.loose[i]; lb.x = lb.ox; lb.y = lb.oy; lb.z = lb.oz; lb.vx = lb.vy = lb.vz = 0; lb.rest = true; }
+      for (i = 0; i < sim.cheese.length; i++) { var ch = sim.cheese[i]; ch.x = ch.ox; ch.y = ch.oy; ch.z = ch.oz; ch.taken = false; }
+      for (i = 0; i < sim.soldiers.length; i++) sim.soldiers[i].dead = false;
+      for (i = 0; i < sim.snowballs.length; i++) sim.snowballs[i].dead = false;
+      var pp0 = sim.player; pp0.cheese = pp0.combo = pp0.comboT = pp0.maxCombo = pp0.energy = pp0.fever = pp0.stomps = 0;
       sim.player.bumpCd = 0; sim.player.hearts = level.hearts || 0; sim.revived = false;
       resetPlatforms();
       var p = sim.player;
@@ -7779,8 +7831,7 @@ body {
       p.dashT = 0; p.dashCd = 0; p.dashX = 0; p.dashZ = 0;
       p.boostT = 0;
       p.charging = false; p.charge = 0; p.chargeFull = false; p.jumpWasDown = false;
-      p.wobble = 0; p.skidT = 0; p.brakeT = 0; p.brakeLatch = false; p.fast = 0;
-      p.tilt = 0; p.tiltV = 0; p.tipT = 0;
+      p.brakeT = 0; p.brakeLatch = false; p.fast = 0;
       p.respawn = { x: level.spawn.x, y: level.spawn.y, z: level.spawn.z };
     };
 
@@ -7795,8 +7846,7 @@ body {
       p.dashT = 0; p.dashCd = 0;
       p.boostT = 0;
       p.charging = false; p.charge = 0; p.chargeFull = false; p.jumpWasDown = false;
-      p.wobble = 0; p.skidT = 0; p.brakeT = 0; p.brakeLatch = false;
-      p.tilt = 0; p.tiltV = 0; p.tipT = 0;
+      p.brakeT = 0; p.brakeLatch = false;
       resetPlatforms();
     };
 
@@ -7805,6 +7855,7 @@ body {
       var p = sim.player;
       if (!level.hearts) return;
       p.hearts = Math.max(0, p.hearts - 1);
+      p.combo = 0; p.comboT = 0; p.energy *= 0.5;
       emit('hurt', { hearts: p.hearts });
       if (p.hearts <= 0) { sim.status = 'dead'; emit('dead'); }
     }
@@ -7834,7 +7885,7 @@ body {
         if (c === tot) stars++;
         if (sim.revived) stars = 1;
       }
-      return { revived: !!sim.revived, time: sim.t, collected: c, total: tot, stars: stars, falls: sim.player.falls, completed: completed };
+      return { cheese: sim.player.cheese, cheeseTotal: sim.cheese.length, maxCombo: sim.player.maxCombo, stomps: sim.player.stomps, revived: !!sim.revived, time: sim.t, collected: c, total: tot, stars: stars, falls: sim.player.falls, completed: completed };
     };
 
     // ---- 平台动态更新 ----
@@ -7876,7 +7927,6 @@ body {
       if (dt > 0.05) dt = 0.05; // 防止卡顿导致穿透
       input = input || {};
       var p = sim.player;
-      sim._pvx = p.vx; sim._pvz = p.vz;     // 上一帧速度：算转弯的侧向加速度（瓶盖的倾倒来源）
       sim.t += dt;
       var t = sim.t;
 
@@ -7983,7 +8033,7 @@ body {
         if (p.charging) maxSpd *= 0.22;                   // 蓄力时几乎站定
         // 速度超过常速时转向变迟钝（惯性）：需要提前打方向或用反向刹车
         var speedNorm0 = spNow / P.MOVE;
-        var steerK = speedNorm0 > 1 ? 1 / (1 + (speedNorm0 - 1) * P.FAST_STEER) : 1;
+        var steerK = speedNorm0 > 1 ? 1 / (1 + (speedNorm0 - 1) * 2.2) : 1;
         var aUse = braking ? (p.surface === 'ice' ? 26 : P.BRAKE_DECEL) : accel * (hasInput ? steerK : 1);
         var dUse = braking ? (p.surface === 'ice' ? 26 : P.BRAKE_DECEL) : decel;
         p.vx = approach(p.vx, mx * maxSpd, (hasInput ? aUse : dUse) * dt);
@@ -8138,69 +8188,7 @@ body {
       // 可变跳高：松开跳跃键截断上升
       if (!input.jumpHeld && p.cutAllowed && p.vy > P.JUMP_CUT) p.vy = P.JUMP_CUT;
 
-      // 高速失衡：速度超过常速（加速带 / 冲刺）时，猛打方向会打晃；晃到极限就失衡打滑
-      var spH = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
-      var norm = spH / P.MOVE;
-      p.fast = norm;
-      if (p.skidT > 0) p.skidT = Math.max(0, p.skidT - dt);
-      var fastK = Math.max(norm, p.boostT > 0 ? P.BOOST_MULT : 0);
-      if (p.onGround && p.stun <= 0 && p.dashT <= 0 && fastK > P.FAST_NORM) {
-        var steerIn = 0;
-        if (hasInput && spH > 0.5) {
-          var cosIn = (mx * p.vx + mz * p.vz) / (spH * moveMag);
-          steerIn = CM.clamp((0.7 - cosIn), 0, 1);          // 输入偏离速度方向越多越危险（≥45° 开始累积）
-        }
-        var rate = (fastK - P.FAST_NORM) / 0.3;
-        p.wobble = Math.min(1, p.wobble + (P.WOBBLE_UP * steerIn + 0.15) * rate * dt);
-        if (p.wobble >= 1) {
-          p.vx *= P.SKID_MULT; p.vz *= P.SKID_MULT;
-          p.skidT = 0.45; p.boostT = 0;                       // 高速打滑会把加速也甩掉
-          emit('skid', { speed: spH });
-        }
-      } else {
-        p.wobble = Math.max(0, p.wobble - P.WOBBLE_DOWN * dt);
-      }
-
-      /* 侧向平衡（仿视频）：瓶盖是立着的圆盘，靠倾斜找重心。
-       * 转弯、往侧向推杆、冰面打滑都会让瓶盖往一侧倒；歪得越狠回正越用力，所以会“来回倒”。
-       * 超过临界角度就翻倒 —— 老鼠摔一下，随即自己把轮子扶正（不扣心、不卡关）。 */
-      if (p.tipT > 0) p.tipT = Math.max(0, p.tipT - dt);
-      if (p.onGround && p.stun <= 0) {
-        var spI = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
-        // 真实转弯的角速度：用前后两帧速度方向的变化（一直绕圈会持续往弯内倒）
-        var pvx = sim._pvx || 0, pvz = sim._pvz || 0, psp = Math.sqrt(pvx * pvx + pvz * pvz);
-        var vTurn = 0;
-        if (psp > 2.6 && spI > 2.6) vTurn = CM.clamp(CM.angleDiff(Math.atan2(p.vx, p.vz), Math.atan2(pvx, pvz)) / Math.max(dt, 1e-4), -6, 6);
-        // 侧向推杆：相对“实际前进方向”的横向分量（推着方向走 = 横向 = 轮子往那边倒）
-        var vAng = spI > 0.6 ? Math.atan2(p.vx, p.vz) : p.facing;
-        var rgtX = Math.cos(vAng), rgtZ = -Math.sin(vAng);
-        var latIn = hasInput ? CM.clamp((mx * rgtX + mz * rgtZ), -1, 1) : 0;
-        var surf = p.surface === 'ice' ? 1.45 : 1;
-        var lean = (vTurn * CM.clamp(spI / P.MOVE, 0, 1.3) * P.TILT_TURN
-          + latIn * CM.clamp(spI / P.MOVE, 0, 1.3) * P.TILT_INPUT) * surf;
-        if (p.tipT > 0) lean = -p.tilt * 9;             // 翻倒后自己使劲把轮子扶回来
-        // 立着的圆盘像倒摆：小角度能自己回正（所以轻晃很稳），
-        // 越过临界角以后回正力矩被“重心出圈”吃掉，只剩越来越大的倾倒 —— 必须往反方向找平衡
-        var at = Math.abs(p.tilt), over = at > P.TILT_STABLE;
-        var acc = over
-          ? (P.TILT_FALL * (at - P.TILT_STABLE) * (p.tilt > 0 ? 1 : -1) - p.tiltV * P.TILT_DAMP + lean)
-          : (-p.tilt * P.TILT_K - p.tiltV * P.TILT_DAMP + lean);
-        p.tiltV += acc * dt;
-        p.tilt += p.tiltV * dt;
-        p.tilt = CM.clamp(p.tilt, -P.TILT_MAX - 0.1, P.TILT_MAX + 0.1);
-      } else {
-        // 空中：慢慢回正
-        p.tiltV += (-p.tilt * 4 - p.tiltV * 2.4) * dt;
-        p.tilt += p.tiltV * dt;
-      }
-      if (p.tipT <= 0 && Math.abs(p.tilt) > P.TILT_MAX && p.onGround && p.stun <= 0) {
-        // 翻倒：老鼠赶紧把重心甩回来，轮子晃两下扶正。只减速、不弹起、不长时间失控（不能坑到关卡可通性）
-        var tdir = p.tilt > 0 ? 1 : -1;
-        p.tilt = P.TILT_MAX * 0.7 * tdir; p.tiltV = -tdir * 1.6;
-        p.tipT = P.TILT_TIP_CD; p.tipDir = tdir;
-        p.vx *= 0.86; p.vz *= 0.86;                    // 只甩一下速度，不失控、不弹起、不清加速：保证关卡照样能过
-        emit('tip', { dir: tdir, tilt: p.tilt, x: p.x, y: p.y, z: p.z });
-      }
+      p.fast = Math.sqrt(p.vx * p.vx + p.vz * p.vz) / P.MOVE;
 
       // 朝向
       var sp2 = p.vx * p.vx + p.vz * p.vz;
@@ -8293,9 +8281,49 @@ body {
       p.charging = false; p.charge = 0; p.chargeFull = false;
     }
 
+    // 连击 + 能量：吃芝士、踩扁、撞碎都算；攒满进入芝士狂热
+    function score(gain) {
+      var p = sim.player;
+      p.combo++; p.comboT = P.COMBO_TIME; p.maxCombo = Math.max(p.maxCombo, p.combo);
+      if (p.fever > 0) return;
+      p.energy += gain * (1 + Math.min(1, p.combo / 30));
+      if (p.energy >= 0.999) { p.energy = 0; p.fever = P.FEVER_TIME; p.stun = 0; emit('fever'); }
+    }
+    function smash(kind, index, x, y, z) {
+      sim.player.stomps++; score(0.14);
+      emit('smash', { kind: kind, index: index, x: x, y: y, z: z, combo: sim.player.combo });
+    }
+
     function triggers(dt, t) {
       var p = sim.player;
       var i, g, dx, dz, d2;
+      if (p.comboT > 0) { p.comboT -= dt; if (p.comboT <= 0) { p.comboT = 0; if (p.combo >= 5) emit('comboEnd', { combo: p.combo }); p.combo = 0; } }
+      if (p.fever > 0) { p.fever = Math.max(0, p.fever - dt); p.dashCd = Math.min(p.dashCd, 0.22); if (p.fever <= 0) emit('feverEnd'); }
+      // 芝士：身子碰到就吃；狂热时会自己飞过来
+      for (i = 0; i < sim.cheese.length; i++) {
+        var c0 = sim.cheese[i];
+        if (c0.taken || c0.z > p.z + 6 || c0.z < p.z - 6) continue;
+        dx = p.x - c0.x; dz = p.z - c0.z; var dy0 = p.y + 0.6 - c0.y, dd = dx * dx + dz * dz;
+        if (p.fever > 0 && dd + dy0 * dy0 < P.FEVER_PULL * P.FEVER_PULL) { var pk = Math.min(1, dt * 11); c0.x += dx * pk; c0.y += dy0 * pk; c0.z += dz * pk; }
+        if (dd < P.CHEESE_R * P.CHEESE_R && Math.abs(dy0) < 1.15) { c0.taken = true; p.cheese++; score(P.FEVER_GAIN); emit('cheese', { index: i, combo: p.combo, x: c0.x, y: c0.y, z: c0.z }); }
+      }
+      // 发条兵：从上面踩 = 踩扁再弹起；冲刺 / 狂热 = 撞飞；正面碰到 = 挨打
+      for (i = 0; i < sim.soldiers.length; i++) {
+        var so = sim.soldiers[i];
+        if (so.dead) continue;
+        var sp0 = CM.toyPos(t, so.def), rr0 = P.TOY_R + P.R + 0.06; dx = p.x - sp0.x; dz = p.z - sp0.z;
+        if (dx * dx + dz * dz > rr0 * rr0 || p.y > sp0.y + P.TOY_H || p.y + P.H < sp0.y) continue;
+        if (!p.onGround && p.vy < 1 && p.y > sp0.y + 0.22) {
+          so.dead = true; p.vy = P.STOMP_V; p.onGround = false; p.groundId = -1; p.doubleJump = true; p.cutAllowed = false; p.stun = 0;
+          p.stomps++; score(0.14);
+          emit('stomp', { index: i, x: sp0.x, y: sp0.y, z: sp0.z, combo: p.combo });
+        } else if (p.dashT > 0 || p.fever > 0) { so.dead = true; smash('soldier', i, sp0.x, sp0.y + 0.4, sp0.z); }
+        else if (p.invuln <= 0) {
+          var dl0 = Math.sqrt(dx * dx + dz * dz) || 1;
+          knock(dx / dl0 * 5.2, dz / dl0 * 5.2, 5.4); emit('hit', hitInfo('soldier', i)); hurt();
+          if (sim.status !== 'playing') return;
+        }
+      }
       // 礼物
       for (i = 0; i < sim.gifts.length; i++) {
         g = sim.gifts[i];
@@ -8328,8 +8356,9 @@ body {
       }
       if (sim.status !== 'playing') return;
 
+      var safe = p.fever > 0;                              // 狂热时什么都撞不动它
       // 旋转糖杖
-      if (p.invuln <= 0) {
+      if (p.invuln <= 0 && !safe) {
         for (i = 0; i < sim.spinners.length; i++) {
           var s = sim.spinners[i];
           var dir = CM.spinnerDir(t, s);
@@ -8357,7 +8386,7 @@ body {
         }
       }
       // 摆锤彩球：球心到身体（竖直线段）的最近距离
-      if (p.invuln <= 0) {
+      if (p.invuln <= 0 && !safe) {
         for (i = 0; i < sim.pendulums.length; i++) {
           var pn = sim.pendulums[i], pp = CM.pendulumPos(t, pn);
           var cyp = CM.clamp(pp.y, p.y + 0.15, p.y + P.H - 0.1);
@@ -8374,7 +8403,7 @@ body {
       for (i = 0; i < sim.traps.length; i++) {
         var tp = sim.traps[i];
         if (tp.snapT > 0) { tp.snapT = Math.max(0, tp.snapT - dt); continue; }
-        if (p.invuln > 0 || p.y > tp.y + 0.3 || p.y < tp.y - 0.4) continue;
+        if (p.invuln > 0 || safe || p.y > tp.y + 0.3 || p.y < tp.y - 0.4) continue;
         dx = p.x - tp.x; dz = p.z - tp.z;
         if (dx * dx + dz * dz > P.TRAP_R * P.TRAP_R) continue;
         tp.snapT = P.TRAP_REARM;
@@ -8386,11 +8415,13 @@ body {
       if (p.invuln <= 0) {
         for (i = 0; i < sim.snowballs.length; i++) {
           var sb = sim.snowballs[i];
+          if (sb.dead) continue;
           var pos = CM.snowballPos(t, sb);
           dx = p.x - pos.x; dz = p.z - pos.z;
           var rr = sb.r + P.R;
           var midY = p.y + P.H * 0.5;
           if (dx * dx + dz * dz < rr * rr && Math.abs(midY - pos.y) < P.H * 0.5 + sb.r * 0.8) {
+            if (safe) { sb.dead = true; smash('ball', i, pos.x, pos.y, pos.z); continue; }
             var dl = Math.sqrt(dx * dx + dz * dz) || 1;
             p.vx = dx / dl * P.SNOWBALL_HIT_V; p.vz = dz / dl * P.SNOWBALL_HIT_V;
             p.vy = P.HIT_UP_V;
@@ -8502,7 +8533,7 @@ body {
     var x = 0, y = 0, edge = -3;
     L.spawn = G(0, 0, 0); L.baseYaw = 0; L.killY = -10;
     L.platforms = [P(0, 0, 0, 6, 6)]; L.route = [0];
-    L.gifts = []; L.checkpoints = []; L.spinners = []; L.pendulums = []; L.snowballs = []; L.traps = []; L.toys = []; L.props = [];
+    L.gifts = []; L.checkpoints = []; L.spinners = []; L.pendulums = []; L.snowballs = []; L.traps = []; L.toys = []; L.props = []; L.soldiers = [];
     L.loose = [{ x: -1.3, y: 0, z: -1.9, r: 0.27, skin: 'bauble' }, { x: -1.9, y: 0, z: -1.0, r: 0.2, skin: 'baubleB' }];
     rows.forEach(function (r, i) {
       var w = r[3], d = r[4], o = r[5] || {}, z = edge - r[0] - d / 2, p, q;
@@ -8523,6 +8554,7 @@ body {
       if (o.sp) L.spinners.push({ x: x, y: y, z: z, len: o.sp[0], period: o.sp[1], phase: i * 0.17 });
       if (o.pen) L.pendulums.push({ x: x, y: y, z: z, period: o.pen, phase: i * 0.23 });
       if (o.ball) L.snowballs.push({ a: { x: x - w / 2 + 0.35, y: y + 0.5, z: z }, b: { x: x + w / 2 - 0.35, y: y + 0.5, z: z }, speed: o.ball, phase: i * 0.3, r: 0.5, skin: i % 2 ? 'bauble' : 'baubleB' });
+      (o.en || []).forEach(function (t, k) { L.soldiers.push({ x: x + (t[3] || 0), y: y, z: z + (t[4] || 0), axis: t[0], amp: t[1], period: t[2], phase: i * 0.19 + k * 0.5 }); });
       (o.trap || []).forEach(function (t) { L.traps.push(G(x + t[0], y, z + t[1])); });
       (o.toy || []).forEach(function (t) { L.toys.push([t[0], x + t[1], y, z + t[2]]); });
       if (i === rows.length - 1) { L.goal = G(x, y, z - 0.3); L.props.push(pr('presentPile', x - 1.7, y, z + 0.6, 0.8)); }
@@ -8534,13 +8566,13 @@ body {
   /* ---------- 第 1 关：把所有基本功教一遍，后半段开始考 ---------- */
   var L1 = build({ id: 1, name: '烛光前厅', sub: '暖灯木厅', theme: 'dawn', hearts: 5, deco: 'gift' }, [
     [1.5, 0.5, 0, 3.2, 3, { g: 0 }],
-    [1.6, -1.8, 0.6, 3, 3, { g: 0 }],
+    [1.6, -1.8, 0.6, 3, 4.2, { g: 0, en: [['x', 0.9, 3.4, 0, -0.9]] }],
     [1.8, -1.6, 0.6, 3, 3, { trap: [[0.5, 0]] }],
     [2.0, 2.2, 0, 3.2, 3.2, { g: 0, toy: [['duck', -0.9, -0.6]] }],
     [2.0, 1.6, 0.6, 3.4, 3.4, { cp: 1 }],
     [2.0, 0, 0, 3.2, 4.6, { pen: 3.1 }],
     [2.0, 0, 0.5, 2.5, 2.5, { mx: [1.8, 5] }],
-    [2.1, 0, 0.4, 3, 3, { g: 0 }],
+    [2.1, 0, 0.4, 3, 4.2, { g: 0, en: [['x', 1.0, 3.0, 0, -0.9]] }],
     [1.6, 0, 0, 4.2, 5, { pz: 2.2, g: 1.2 }],
     [2.0, -2.2, 0, 2.4, 2.4],
     [2.0, -1.6, 0.8, 2.2, 2.2, { g: 0 }],
@@ -8552,7 +8584,7 @@ body {
     [2.0, 0, 0, 2.5, 2.3, { c: 1, g: 0 }],
     [2.0, 0, 0.4, 3.4, 3.4, { cp: 1 }],
     [1.4, 0, 0, 3, 3, { k: 'boost' }],
-    [3.6, 0, 0.3, 3.2, 3.2, { ga: 1 }],
+    [3.6, 0, 0.3, 3.2, 4.2, { ga: 1, en: [['x', 1.0, 2.8, 0, -0.9]] }],
     [2.0, 0, 0, 3.4, 5, { ball: 2.6, g: 0 }],
     [2.1, 1.6, 0.6, 2.3, 2.3, { mx: [1.6, 4.6] }],
     [2.1, -1.4, 0.6, 2.8, 2.8, { g: 0, trap: [[0.7, 0.3]] }],
@@ -8565,7 +8597,7 @@ body {
   var L2 = build({ id: 2, name: '礼物工坊', sub: '暖金灯串与礼物盒', theme: 'workshop', hearts: 5, deco: 'gingerbread' }, [
     [1.6, 0, 0, 3.2, 3, { g: 0 }],
     [1.4, 0, 0, 2.6, 2.6, { b: 1 }],
-    [2.6, 0, 2.6, 3.4, 3.4, { g: 0 }],
+    [2.6, 0, 2.6, 3.4, 4.2, { g: 0, en: [['x', 1.1, 3.0, 0, -0.9]] }],
     [2.0, -1.4, 0, 2.4, 2.2, { c: 1 }],
     [2.0, 1.4, 0, 2.4, 2.2, { c: 1, g: 0 }],
     [2.0, 1.2, 0, 2.4, 2.2, { c: 1 }],
@@ -8575,7 +8607,7 @@ body {
     [2.2, 0, 0.4, 2.4, 2.4, { mx: [2.0, 4.6] }],
     [2.2, 0, 0.4, 2.4, 2.4, { mx: [2.0, 4.6, 0.5], g: 0 }],
     [2.1, 0, 0.4, 3.4, 3.4, { cp: 1 }],
-    [1.0, 0, 3.6, 3.2, 3.2, { g: 0 }],
+    [1.0, 0, 3.6, 3.2, 4.2, { g: 0, en: [['x', 1.0, 2.8, 0, -0.9]] }],
     [2.1, 0, -0.6, 3.2, 4.8, { pen: 2.9 }],
     [2.3, -1.8, -0.6, 1.4, 4.4, { g: 0 }],
     [2.1, 1.8, -0.4, 3.4, 5, { ball: 3.0 }],
@@ -8590,7 +8622,7 @@ body {
     [2.2, 0, 0.5, 2.4, 2.2, { c: 1, ga: 1 }],
     [2.0, 0, 0.4, 3.4, 3.4, { cp: 1 }],
     [1.4, 0, 0, 3, 3, { k: 'boost' }],
-    [4.0, 0, 0, 3.2, 3.4, { ga: 1 }],
+    [4.0, 0, 0, 3.2, 4.2, { ga: 1, en: [['x', 1.0, 2.6, 0, -0.9]] }],
     [2.0, 0, 0, 5, 5.6, { sp: [2.1, 2.9] }],
     [2.2, 1.6, 0.6, 2.3, 2.3, { mx: [1.6, 4.0] }],
     [2.2, -1.6, 0.6, 2.2, 2.2, { g: 0 }],
@@ -8599,8 +8631,8 @@ body {
 
   /* ---------- 第 3 关：冰面收不住脚 + 横风 ---------- */
   var L3 = build({ id: 3, name: '铃铛冰桥', sub: '冰面滑行与铃铛回响', theme: 'ice', hearts: 4, deco: 'bell' }, [
-    [1.6, 0, 0, 3, 3, { g: 0 }],
-    [2.0, 0, 0.4, 4.4, 4.4, { ice: 1, g: 1.2 }],
+    [1.6, 0, 0, 3, 4.2, { g: 0, en: [['x', 0.9, 2.8, 0, -0.9]] }],
+    [2.0, 0, 0.4, 4.4, 4.4, { ice: 1, g: 1.2, en: [['x', 1.5, 3.4, 0, -0.9]] }],
     [2.0, 1.5, 0.4, 3.6, 3.6, { ice: 1 }],
     [2.0, -1.2, 0.4, 2.8, 2.8, { ice: 1, g: 0 }],
     [2.0, 0, 0.4, 3.4, 3.4, { cp: 1 }],
@@ -8616,7 +8648,7 @@ body {
     [2.1, 1.6, 0.4, 3.2, 3.2, { toy: [['duck', 0.9, 0.2]] }],
     [2.2, 0, -0.6, 4, 5.4, { ice: 1, ball: 3.0 }],
     [2.2, 0, -0.4, 3.4, 3.4, { cp: 1 }],
-    [1.0, 0, 3.6, 3.2, 3.2, { g: 0 }],
+    [1.0, 0, 3.6, 3.2, 4.2, { g: 0, en: [['x', 1.0, 2.6, 0, -0.9]] }],
     [2.4, 1.8, -0.8, 1.3, 4.6, { px: -0.7 }],
     [2.4, -1.8, -0.6, 1.3, 4.6, { px: 0.7, g: 0 }],
     [2.2, 0, 0, 2.4, 2.2, { c: 1 }],
@@ -8642,17 +8674,17 @@ body {
     [2.1, 0, 0, 2.4, 2.2, { c: 1 }],
     [2.1, 1.4, 0, 3.4, 3.4, { cp: 1 }],
     [2.0, 0, 1.3, 2.6, 2.6, { my: [1.4, 4.4] }],
-    [2.0, 0, 1.3, 3, 3, { g: 0 }],
+    [2.0, 0, 1.3, 3, 4.2, { g: 0, en: [['x', 1.0, 2.8, 0, -0.9]] }],
     [2.1, -1.4, -2.2, 1.4, 4.4],
     [2.1, -1.4, -1.4, 3.2, 3.2, { g: 0, toy: [['rings', 0.9, -0.4]] }],
     [2.0, 0, 0, 3.4, 3.4, { cp: 1 }],
-    [1.0, 0, 3.6, 3.2, 3.2, { g: 0 }],
+    [1.0, 0, 3.6, 3.2, 4.2, { g: 0, en: [['x', 1.0, 2.6, 0, -0.9]] }],
     [2.1, 1.6, 0.4, 2.3, 2.3, { bl: [3.2, 0.62, 0] }],
     [2.1, 1.4, 0.4, 2.3, 2.3, { bl: [3.2, 0.62, 0.5], g: 0 }],
     [2.1, -1.4, 0.4, 2.3, 2.3, { bl: [3.2, 0.62, 0] }],
     [2.1, -1.2, 0.2, 3.4, 3.4, { cp: 1 }],
     [1.6, 0, 0, 5, 6.6, { pz: 2.2, sp: [2.0, 3.0], g: 1.8 }],
-    [2.2, 0, -3.4, 3, 3, { g: 0 }],
+    [2.2, 0, -3.4, 3, 4.2, { g: 0, en: [['x', 1.0, 2.6, 0, -0.9]] }],
     [2.2, 1.6, -1.6, 2.6, 2.6, { b: 1 }],
     [2.8, 0, 3.2, 3.2, 4.8, { pen: 2.8 }],
     [2.1, 0, 0.4, 3.4, 3.4, { cp: 1 }],
@@ -8686,7 +8718,7 @@ body {
     [2.2, 1.6, 0.2, 2.2, 2.2, { bl: [3.0, 0.6, 0.45], g: 0 }],
     [2.2, 1.4, 0.2, 2.2, 2.2, { bl: [3.0, 0.6, 0.9] }],
     [2.1, -1.4, 0, 3.4, 3.4, { cp: 1 }],
-    [1.0, 0, 3.7, 3, 3, { g: 0 }],
+    [1.0, 0, 3.7, 3, 4.2, { g: 0, en: [['x', 1.0, 2.4, 0, -0.9]] }],
     [2.3, 1.6, -1.6, 1.3, 4.8, { px: -0.8 }],
     [2.3, -1.6, -1.6, 3.4, 5, { pen: 2.5, g: 0 }],
     [2.3, 0, -0.6, 2.3, 2.2, { c: 1 }],
@@ -8704,11 +8736,11 @@ body {
     [2.3, 1.6, 0, 2.2, 2.2, { bl: [2.8, 0.6, 0.5], g: 0 }],
     [2.2, 0, 0, 3.2, 3.2, { trap: [[-0.7, 0.5], [0.8, -0.3]] }],
     [2.2, 0, 0, 3.4, 3.4, { cp: 1 }],
-    [1.0, 0, 3.6, 3, 3, { g: 0 }],
+    [1.0, 0, 3.6, 3, 4.2, { g: 0, en: [['x', 1.0, 2.4, 0, -0.9]] }],
     [2.3, 0, -0.4, 3.6, 5.2, { ball: 3.6 }],
     [2.3, 0, 0, 2.2, 2.2, { mx: [2.2, 3.4] }],
     [2.3, 0, 0, 2.3, 2.2, { c: 1, g: 0 }],
-    [2.3, 0, 0.4, 6.2, 6.2]
+    [2.3, 0, 0.4, 6.2, 6.2, { en: [['x', 2.2, 3.0, 0, 1.9], ['x', 2.2, 3.0, 0, 1.9]] }]
   ]);
   CM.LEVELS = [L1, L2, L3, L4, L5];
 
@@ -8720,7 +8752,7 @@ body {
     '午夜钟声响起之前，要把礼物全部送回圣诞树下。出发！'
   ];
   // say：[快到第几个台子时说, 台词]；done：过关后的故事
-  L1.say = [[0, '好大的厅呀……礼物都滚到台子上去了。'], [6, '前面那只彩球在荡，等它摆开再过！'], [13, '这面墙太高了。站定，按住跳，憋足了劲再松手！'], [19, '踩上加速带就别停，一口气跳过去！']];
+  L1.say = [[0, '好大的厅呀……礼物都滚到台子上去了。'], [2, '发条兵！跳起来踩扁它，还能借力弹得更高！'], [6, '前面那只彩球在荡，等它摆开再过！'], [13, '这面墙太高了。站定，按住跳，憋足了劲再松手！'], [19, '踩上加速带就别停，一口气跳过去！']];
   L1.done = '第一批礼物送到了。隔壁的工坊里，好像还亮着灯。';
   L2.say = [[0, '工坊的弹垫还能用，踩上去试试！'], [4, '这几块木板松了，不能停！'], [13, '又是高墙，站定蓄力！'], [19, '积木一闪一闪的，数好拍子再跳。']];
   L2.done = '工坊的礼物也齐了。门缝里透进来一股冷气……';
@@ -8746,6 +8778,23 @@ body {
     for (d = 13, n = 0; d < -end; d += 17, n++) L.props.push(pr('tree', (n % 2 ? -1 : 1) * 8.5, L.groundY, -d - 0.6, 2.6 + (n % 3) * 0.15));
     for (d = 6, n = 0; d < -end; d += 27, n++) L.props.push(pr('presentPile', (n % 2 ? 1 : -1) * 6.4, L.groundY, -d, 1.7));
     for (d = 26, n = 0; d < -end; d += 48, n++) L.props.push(pr('balloon', (n % 2 ? 1 : -1) * 10.5, 7 + (n % 3) * 2, -d, 1.1));
+  });
+
+  /* ---------- 芝士：沿着“该怎么跳”的弧线撒，既是奖励也是引路 ---------- */
+  CM.LEVELS.forEach(function (L) {
+    L.cheese = [];
+    var fixed = function (q) { return !q.move && !q.blink; };
+    for (var i = 0; i < L.route.length; i++) {
+      var a = L.platforms[L.route[i]], b = L.platforms[L.route[i + 1]], k, n;
+      if (i > 0 && fixed(a) && !a.bounce && a.d >= 3) {                                   // 台面上一小排
+        n = a.d >= 4.4 ? 3 : 2;
+        for (k = 0; k < n; k++) { var cz = a.z + a.d / 2 - (k + 0.7) * a.d / (n + 0.4); if (L.gifts.some(function (g) { return Math.abs(g.x - a.x) < 0.7 && Math.abs(g.z - cz) < 0.7; }) || L.traps.some(function (g) { return Math.abs(g.x - a.x) < 0.8 && Math.abs(g.z - cz) < 0.8; })) continue; L.cheese.push(G(a.x, a.y + 0.62, cz)); }
+      }
+      if (!b || !fixed(a) || !fixed(b) || a.bounce || b.y - a.y > 1.6) continue;             // 空隙上一道弧
+      var z0 = a.z - a.d / 2, z1 = b.z + b.d / 2, gap = z0 - z1;
+      if (gap < 1.2) continue;
+      for (k = 0; k < 3; k++) { var f = (k + 0.5) / 3; L.cheese.push(G(a.x + (b.x - a.x) * (0.25 + f * 0.5), a.y + (b.y - a.y) * f + 0.75 + 1.25 * 4 * f * (1 - f), z0 - gap * f)); }
+    }
   });
 
   /* ---------- 可达性校验 ---------- */
@@ -8878,6 +8927,11 @@ body {
         if (!eok) errors.push('雪球 #' + i + ' 端点 ' + e + ' 不在平台上');
       }
     }
+    (level.soldiers || []).forEach(function (c, ci) {
+      var hit = plats.some(function (q) { return !q.move && !q.collapse && Math.abs(c.y - q.y) < 0.05 && inRect(c.x - (c.axis === 'x' ? c.amp : 0), c.z - (c.axis === 'z' ? c.amp : 0), q, -0.2) && inRect(c.x + (c.axis === 'x' ? c.amp : 0), c.z + (c.axis === 'z' ? c.amp : 0), q, -0.2); });
+      if (!hit) errors.push('发条兵 #' + ci + ' 会走出台子');
+      cps.concat([level.spawn]).forEach(function (q) { if (Math.abs(q.y - c.y) < 0.5 && Math.abs(q.z - c.z) < 2 && Math.abs(q.x - c.x) < 2) errors.push('发条兵 #' + ci + ' 离复活点太近'); });
+    });
     // 摆锤 / 捕鼠夹：必须落在静止平台（或大厅地面）上
     ['pendulums', 'traps'].forEach(function (key) {
       (level[key] || []).forEach(function (ob, oi) {
@@ -9840,31 +9894,31 @@ body {
   };
 
   // 大厅贴图跨关卡复用，只解码一次
-  var _hallTex = {};
+  var _hallTex = {}, _hallImg = {};
+  // 每张图只下载 / 解码一次，不同平铺方式的贴图共用。地址可以是 [AVIF, WebP]：不支持就立刻换下一个，都失败再重试
+  function hallImage(key, cb) {
+    var q = _hallImg[key];
+    if (q) { if (q.img) cb(q.img); else q.cbs.push(cb); return; }
+    q = _hallImg[key] = { img: null, cbs: [cb] };
+    var src = window.CM_ASSETS.tex[key], list = Array.isArray(src) ? src : [src], ext = !!window.CM_ASSETS.ext, n = 0;
+    if (ext) CM.Assets.track(1);
+    (function attempt() {
+      new T.ImageLoader().load(list[n % list.length], function (img) {
+        q.img = img; q.cbs.forEach(function (f) { f(img); }); q.cbs = [];
+        if (ext) CM.Assets.step();
+      }, undefined, function () {
+        n++;
+        if (n < list.length) attempt();
+        else if (n < list.length * 4) setTimeout(attempt, 600);
+        else if (ext) CM.Assets.fail();
+      });
+    })();
+  }
   function hallTex(key, srgb, rep, use) {
     var ck = key + (use || ''), t = _hallTex[ck];
     if (!t) {
-      var src = window.CM_ASSETS.tex[key];
-      if (window.CM_ASSETS.ext && CM.Assets && CM.Assets.track) {
-        CM.Assets.track(1);
-        t = _hallTex[ck] = new T.Texture();
-        // src 可以是 [首选, 备用]（如 AVIF → WebP）或单个地址；失败换下一个，网络错误稍等重试
-        var list = (src && src.length !== undefined) ? src : [src];
-        var attempt = function (ci, n) {
-          if (ci >= list.length) { CM.Assets.fail(); return; }
-          new T.TextureLoader().load(list[ci], function (loaded) {
-            t.image = loaded.image;
-            t.needsUpdate = true;
-            CM.Assets.step();
-          }, undefined, function () {
-            if (n < 2) setTimeout(function () { attempt(ci, n + 1); }, 600);
-            else attempt(ci + 1, 0);
-          });
-        };
-        attempt(0, 0);
-      } else {
-        t = _hallTex[ck] = new T.TextureLoader().load(src);
-      }
+      t = _hallTex[ck] = new T.Texture();
+      hallImage(key, function (img) { t.image = img; t.format = T.RGBFormat; t.needsUpdate = true; });
       t.wrapS = t.wrapT = T.RepeatWrapping;
       t.anisotropy = 8;
       if (srgb) t.encoding = T.sRGBEncoding;
@@ -9898,6 +9952,7 @@ body {
         map: hallTex('wall_c', true, wr), normalMap: hallTex('wall_n', false, wr), roughness: 0.82, metalness: 0, side: T.DoubleSide
       }));
       floorTex = floorMat.map;
+      deckMat();                                    // 木台材质在标题页就备好，第一次进关不会先看到黑台子
     } else {
       floorTex = ownTex(CM.Tex.make('plank').clone());
       floorTex.needsUpdate = true;
@@ -10318,7 +10373,7 @@ body {
     // 冲刺 / 高速时脚下带尘
     var sp = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
     this._trailT = (this._trailT || 0) - dt;
-    if (p.onGround && this._trailT <= 0 && (sp > 6.4 || p.brakeT > 0 || p.skidT > 0)) {
+    if (p.onGround && this._trailT <= 0 && (sp > 6.4 || p.brakeT > 0)) {
       this._trailT = 0.045;
       this._dust(p.x, p.y + 0.1, p.z, { n: 2, speed: 0.6, up: 0.7, life: 0.5, size: 0.3, alpha: 0.4, cols: DUST });
     }
@@ -10787,6 +10842,10 @@ body {
       lo.position.set(lse[i].x, lse[i].y + lse[i].r, lse[i].z); lo.rotation.set(1.2, i * 1.3, 0.5);
       this.scene.add(lo); objs.loose.push(lo);
     }
+    objs.soldiers = (level.soldiers || []).map(function () { var q = CM.Models.buildSoldier(); this.scene.add(q); return q; }, this);
+    objs.cheese = level.cheese && level.cheese.length ? CM.Models.cheeseMesh(level.cheese.length) : null;
+    if (objs.cheese) this.scene.add(objs.cheese);
+    this.feverK = 0;
     objs.balloons = balloons || [];
     this.rig = new CM.PlayerRig();
     this.scene.add(this.rig.object);
@@ -10973,7 +11032,7 @@ body {
     var fast = p.dashT > 0 ? 1 : (p.boostT > 0 ? 0.75 : 0);
     this.speedK = CM.damp(this.speedK || 0, fast, fast ? 9 : 4, dt);
     this._fovKick = CM.damp(this._fovKick || 0, 0, 3.2, dt);
-    var fov = 55 + this.speedK * 7 + this._fovKick - (this.rig ? this.rig.chargeK : 0) * 8;      // 蓄力时镜头慢慢推近
+    var fov = 55 + this.speedK * 7 + (this.feverK || 0) * 5 + this._fovKick - (this.rig ? this.rig.chargeK : 0) * 8;      // 蓄力时镜头慢慢推近
     if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
     if (this.post) this.post.speed = this.speedK;
   };
@@ -11191,6 +11250,7 @@ body {
     for (i = 0; i < objs.snowballs.length; i++) {
       var sb = sim.snowballs[i], sbo = objs.snowballs[i];
       if (!sb || !sbo) continue;
+      if (sb.dead) { sbo.visible = false; continue; }
       var pos = CM.snowballPos(sim.t, sb);
       var rr = sb.r || 0.6;
       var prev = sbo.userData.prev || { x: pos.x, z: pos.z };
@@ -11224,6 +11284,33 @@ body {
       if (!tq) continue;
       if (tq.snapT > 0.7) bar.rotation.x = CM.damp(bar.rotation.x, PI, 40, dt);      // 啪地合上
       else bar.rotation.x = PI * (tq.snapT / 0.7);                                       // 慢慢张开
+    }
+    // 芝士：只写镜头附近的实例
+    if (objs.cheese) {
+      if (!this._cm) { this._cm = new T.Matrix4(); this._chq = new T.Quaternion(); this._cv = new T.Vector3(); this._cs = new T.Vector3(1, 1, 1); this._ce = new T.Euler(); }
+      var cn = 0;
+      for (i = 0; i < sim.cheese.length; i++) {
+        var ce = sim.cheese[i];
+        if (ce.taken || ce.z < sim.player.z - 46 || ce.z > sim.player.z + 9) continue;
+        this._ce.set(0.18, t * 2.1 + ce.oz * 0.55, 0.12);
+        objs.cheese.setMatrixAt(cn++, this._cm.compose(this._cv.set(ce.x, ce.y + Math.sin(t * 3 + ce.oz * 0.9) * 0.05, ce.z), this._chq.setFromEuler(this._ce), this._cs));
+      }
+      objs.cheese.count = cn; objs.cheese.visible = cn > 0; objs.cheese.instanceMatrix.needsUpdate = true;
+    }
+    // 发条兵：摇摇摆摆地走；被踩扁压成一片，被撞飞就打着转飞出去
+    for (i = 0; i < objs.soldiers.length; i++) {
+      var so = sim.soldiers[i], sg = objs.soldiers[i], ud = sg.userData;
+      if (!so) continue;
+      if (!so.dead) {
+        var tp0 = CM.toyPos(sim.t, so.def), yaw = so.def.axis === 'x' ? tp0.dir * PI / 2 : (tp0.dir > 0 ? 0 : PI);
+        ud.t = 0; ud.fly = null; sg.scale.set(1, 1, 1); sg.rotation.x = sg.rotation.z = 0; sg.visible = Math.abs(tp0.z - sim.player.z) < 50;
+        sg.position.set(tp0.x, tp0.y + Math.abs(Math.sin(sim.t * 9)) * 0.03, tp0.z);
+        sg.rotation.y = CM.dampAngle(sg.rotation.y, yaw, 12, dt); ud.body.rotation.z = Math.sin(sim.t * 9) * 0.13; ud.key.rotation.z = sim.t * 5;
+      } else if (sg.visible) {
+        ud.t += dt;
+        if (ud.fly) { ud.fly.y -= 16 * dt; sg.position.x += ud.fly.x * dt; sg.position.y += ud.fly.y * dt; sg.position.z += ud.fly.z * dt; sg.rotation.x += dt * 13; sg.rotation.z += dt * 9; if (ud.t > 1.3) sg.visible = false; }
+        else { var fk = Math.min(1, ud.t / 0.07), out = ud.t > 0.55 ? Math.max(0, 1 - (ud.t - 0.55) / 0.2) : 1; ud.body.rotation.z = 0; sg.scale.set((1 + fk * 0.55) * out, Math.max(0.02, 1 - fk * 0.86), (1 + fk * 0.55) * out); if (out <= 0) sg.visible = false; }
+      }
     }
     // 弹跳垫
     for (i = 0; i < objs.bouncePads.length; i++) {
@@ -11260,8 +11347,15 @@ body {
       this.sun.target.updateMatrixWorld();
     }
 
+    // 芝士狂热：身上冒金光、拖一条金色尾迹，镜头拉开一点
+    this.feverK = CM.damp(this.feverK || 0, p.fever > 0 ? 1 : 0, 6, dt);
+    if (p.fever > 0) {
+      this._fvT = (this._fvT || 0) - dt;
+      if (this._fvT <= 0) { this._fvT = 0.05; this._spawnBurst(p.x, p.y + 0.55, p.z, { count: 3, speed: 1.3, life: 0.55, up: 0.6, colors: [0xffd24a, 0xffb02e, 0xfff2b0] }); }
+    }
     if (this.rig) this.rig.update(dt, sim, events);
     this._updatePuff(dt, sim);
+    if (this._playerLight && this.feverK > 0.01) this._playerLight.intensity += this.feverK * (0.9 + Math.sin(t * 14) * 0.2);
     this._followCamera(dt, sim, camera);
   };
 
@@ -11276,6 +11370,23 @@ body {
           g.visible = false;
           this._spawnBurst(g.position.x, g.position.y + 0.2, g.position.z, { count: 16, speed: 3.4, life: 0.8, up: 1.5, colors: [0xffd27a, 0xffffff, 0xfff2b0] });
         }
+        break;
+      case 'cheese':
+        this._spawnBurst(ev.x, ev.y, ev.z, { count: 4, speed: 1.7, life: 0.35, up: 0.7, colors: [0xffd24a, 0xfff2b0] });
+        break;
+      case 'stomp':
+        this._impact(ev.x, ev.y + 0.45, ev.z, 1.5); this._kickCam(0, -2.2, 0);
+        this._dust(ev.x, ev.y + 0.12, ev.z, { n: 12, ring: true, r: 0.3, speed: 2.4, up: 0.4, life: 0.5, size: 0.3, cols: DUST });
+        this._dust(ev.x, ev.y + 0.3, ev.z, { n: 9, speed: 2.2, up: 4.4, grav: 12, life: 0.8, size: 0.08, alpha: 1, cols: [0xf0b93a, 0xc4222c, 0xfff1d6] });
+        break;
+      case 'smash':
+        this._impact(ev.x, ev.y + 0.2, ev.z, 1.9); this.camShake = Math.max(this.camShake, 0.4);
+        this._dust(ev.x, ev.y + 0.2, ev.z, { n: 16, speed: 3.4, up: 4.6, grav: 12, life: 0.9, size: 0.1, alpha: 1, cols: ev.kind === 'ball' ? [0xd62a32, 0xffffff, 0xf0cf7a] : [0xf0b93a, 0xc4222c, 0xfff1d6] });
+        if (ev.kind === 'soldier' && objs && objs.soldiers[ev.index]) { var fx = ev.x - this._pp.x; objs.soldiers[ev.index].userData.fly = { x: fx * 5 + (fx >= 0 ? 3 : -3), y: 8.5, z: -7 }; }
+        break;
+      case 'fever':
+        this.camShake = Math.max(this.camShake, 0.35); this._fovKick = 10;
+        if (this._pp) this._spawnBurst(this._pp.x, this._pp.y + 0.7, this._pp.z, { count: 46, speed: 6, life: 0.9, up: 1.6, colors: [0xffd24a, 0xffb02e, 0xffffff, 0xfff2b0] });
         break;
       case 'checkpoint':
         if (objs && objs.checkpoints[ev.index]) {
@@ -11325,10 +11436,6 @@ body {
       case 'chargeFull':
         // 憋到顶：两只耳朵边“噗”地冒白汽
         if (this._pp) for (var es = -1; es <= 1; es += 2) this._dust(this._pp.x + es * 0.42, this._pp.y + 1.1, this._pp.z, { n: 3, speed: 0.4, nx: es * 1.5, up: 0.9, life: 0.4, size: 0.13, alpha: 0.32, cols: [0xd9d2c6] });
-        break;
-      case 'skid':
-        if (this._pp) this._spawnBurst(this._pp.x, this._pp.y + 0.12, this._pp.z, { count: 20, speed: 3.2, life: 0.6, up: 0.9, colors: [0xffe2b0, 0xd9a066, 0xfff6e0, 0xffb45a] });
-        this.camShake = Math.max(this.camShake, 0.25);
         break;
       case 'brake':
         if (this._pp) this._spawnBurst(this._pp.x, this._pp.y + 0.1, this._pp.z, { count: 10, speed: 2.2, life: 0.45, up: 0.5, colors: [0xffe2b0, 0xd9a066, 0xfff6e0] });
@@ -11447,6 +11554,20 @@ body {
     r.shadowMap.autoUpdate = true;
   };
 
+  /* 预热：进关时把整关所有东西（含被裁剪掉的远处机关、毛层、特效）先编译并画一遍，
+   * 之后跑到哪都不会因为“第一次见到某种材质”而顿一下 */
+  World.prototype.prewarm = function () {
+    var hid = [], r = this.renderer;
+    try {
+      this.scene.traverse(function (o) { if (!o.visible && (o.isMesh || o.isPoints || o.isSprite || o.isGroup)) { hid.push(o); o.visible = true; } });
+      r.compile(this.scene, this.camera);
+      var fc = []; this.scene.traverse(function (o) { if (o.isMesh && o.frustumCulled) { fc.push(o); o.frustumCulled = false; } });
+      this.render();
+      for (var i = 0; i < fc.length; i++) fc[i].frustumCulled = true;
+    } catch (e) { /* ignore */ }
+    for (var k = 0; k < hid.length; k++) hid[k].visible = false;
+  };
+
   // 关卡变长后按距离裁剪：前方 62 米外、身后 16 米外的东西隐藏
   World.prototype._cullFar = function (z) {
     var o = this.objects, self = this, out = function (q) { return q < z - 62 || q > z + 16; }, i;
@@ -11533,7 +11654,7 @@ body {
     this.chargeK = 0;
     this.brakeK = 0;
     this.boostK = 0;
-    this.skidK = 0;
+   
     this.bodyRotX = 0;
     this.bodyRotZ = 0;
     this.headRotX = -0.05;
@@ -11567,20 +11688,19 @@ body {
     this.t = 0;
     this.squash = 0; this.squashV = 0;
     this.flipT = 0; this.flipAngle = 0;
-    this.leanZ = 0; this.pitch = 0;
+    this.leanZ = 0; this.leanV = 0; this.turnK = 0; this.topX = 0; this.topY = 0; this.pitch = 0;
     this.prevFacing = PI;
     this.blinkT = 2.2; this.blinking = 0;
     this.cheer = 0; this.cheerT = 0;
     this.hidden = 0;
     this.dashK = 0;
-    this.chargeK = 0; this.brakeK = 0; this.boostK = 0; this.skidK = 0;
+    this.chargeK = 0; this.brakeK = 0; this.boostK = 0;
     this.wS = 0; this.wV = 0; this.prone = 0; this.cling = 0; this.drop = 0;
     this.hitT = 9; this.hitA = 0; this.hitF = 0; this.hitS = 0;
     this.stepPh = 0; this.accK = 0; this.prevFwd = 0; this.airK = 0; this.idleT = 0; this.landK = 0;
-    this.spr = {};                 // 二级弹性状态（耳朵 / 手臂 / 尾巴 / 帽尖）：弹簧跟随，动作有惯性不发僵
-    this.twitchT = 1.2;            // 发呆时耳朵随机抖一下
-    this.earTw = 0;
-    this.tipT = 0; this.tipDir = 1;
+    this.chains = null; this.lastPos = null;                  // 惯性骨链（尾巴 / 耳朵 / 围巾 / 帽尖）
+    this.roll = 0; this.rollV = 0; this.nod = 0; this.nodV = 0; this.armS = {};
+    this.twitchT = 1.8; this.shiftK = 0;
     if (this.parts.root) { this.parts.root.rotation.x = 0; this.parts.root.position.set(0, 0, 0); }
     this.bodyRotX = 0; this.bodyRotZ = 0; this.headRotX = -0.05;
     this.object.visible = true;
@@ -11595,7 +11715,7 @@ body {
     if (this.useGLB) {
       var b = this.bones;
       if (b) {
-        var names = ['body', 'chest', 'head', 'earL', 'earR', 'armL', 'armR', 'tail0', 'tail1', 'tail2', 'scarfL', 'scarfR', 'eyeL', 'eyeR', 'footL', 'footR', 'hatTip'];
+        var names = ['body', 'chest', 'head', 'earL', 'earR', 'armL', 'armR', 'tail0', 'tail1', 'tail2', 'scarfL', 'scarfR', 'eyeL', 'eyeR', 'footL', 'footR', 'hatTip', 'hatEnd', 'foreL', 'foreR', 'earTipL', 'earTipR', 'tail3', 'tail4'];
         for (var i = 0; i < names.length; i++) {
           var bn = b[names[i]];
           if (!bn) continue;
@@ -11618,19 +11738,12 @@ body {
     this.squashV += v;
   };
 
-  // 二级弹性：给关键部位一个“目标角度”，用带阻尼的弹簧追过去 → 起动、急停、落地、撞击时都有自然的回弹和滞后
-  PlayerRig.prototype._spring = function (key, target, k, c, dt) {
-    var st = this.spr[key];
-    if (!st) st = this.spr[key] = { x: target, v: 0 };
-    st.v += ((target - st.x) * k - st.v * c) * dt;
-    st.x += st.v * dt;
+  // 带惯性的弹簧：追目标角度，会冲过头再晃回来
+  PlayerRig.prototype._sp = function (key, target, k, c, dt) {
+    var st = this.armS[key] || (this.armS[key] = { x: target, v: 0 });
+    st.v += ((target - st.x) * k - st.v * c) * dt; st.x += st.v * dt;
     return st.x;
   };
-  PlayerRig.prototype._kickS = function (key, dv, dx) {
-    var st = this.spr[key] || (this.spr[key] = { x: 0, v: 0 });
-    st.v += dv || 0; if (dx) st.x += dx;
-  };
-
   // 受撞反应：身体先顺着惯性冲一下，再被弹回来，眯眼、耳朵贴平
   PlayerRig.prototype.recoil = function (ev, amp) {
     var f = this.object.rotation.y, nx = ev.nx || 0, nz = ev.nz || 0;
@@ -11651,23 +11764,17 @@ body {
       for (var e = 0; e < events.length; e++) {
         var ev = events[e];
         switch (ev.type) {
-          case 'jump': this.kick(-3.0 - (ev.charge || 0) * 2.4); this.wV += 1.6 + (ev.charge || 0) * 9; this.chargeK *= 0.25; this.cling = ev.charge > 0.22 ? 0.6 + ev.charge * 0.4 : 0;
-            this._kickS('earL', -2.2 - (ev.charge || 0) * 2.5); this._kickS('earR', -2.0 - (ev.charge || 0) * 2.5); this._kickS('hatx', -2.6 - (ev.charge || 0) * 3); this._kickS('t0x', 1.8); this._kickS('t1x', 2.4); this._kickS('t2x', 3.0); break;
-          case 'doubleJump': this.kick(-3.6); this.flipT = 0.5; this._kickS('aLz', 3.0); this._kickS('aRz', 3.0); this._kickS('hatx', -2.0); break;
-          case 'land': { var im = ev.impact || 0; this.wV -= CM.clamp(im * 0.32, 0, 5.4); this.landK = CM.clamp(im / 14, 0, 1); this.kick(2.0 + CM.clamp(im / 7, 0, 4));
-            var ik = CM.clamp(im / 10, 0.25, 1.8); this._kickS('earL', 3.2 * ik); this._kickS('earR', 2.8 * ik); this._kickS('hatx', 5.0 * ik); this._kickS('t2x', 5.5 * ik); this._kickS('t1x', 3.0 * ik); this._kickS('t0x', 1.5 * ik); this._kickS('aLz', 2.2 * ik); this._kickS('aRz', 2.2 * ik); break; }
-          case 'bounce': this.wV += 5; this.kick(-4.4); this.flipT = 0.4; this._kickS('earL', -2.4); this._kickS('earR', -2.4); this._kickS('hatx', -3.5); break;
-          case 'hit': this.kick(2.6); this.recoil(ev, 1); this._kickS('earL', -1.8); this._kickS('earR', -1.8); this._kickS('hatx', 4.0); this._kickS('t0y', 3.0); this._kickS('t1y', 3.5); this._kickS('t2y', 4.0); break;
-          case 'bump': this.kick(ev.hard ? 2.4 : 1.2); this.recoil(ev, ev.hard ? 1 : CM.clamp(ev.speed / 9, 0.3, 0.7)); this._kickS('hatx', ev.hard ? 4.0 : 2.2); this._kickS('earL', -1.2); this._kickS('earR', -1.2); break;
-          case 'headBump': this.kick(3.2); this.hitA = 0.6; this.hitT = 0; this.hitF = 0; this.hitS = 0; this._kickS('earL', 2.2); this._kickS('earR', 2.2); this._kickS('hatx', 3.5); break;
-          case 'skid': this.kick(2.0); this._kickS('aLz', 3.5); this._kickS('aRz', 3.5); this._kickS('earL', -2.4); this._kickS('earR', -2.4); this._kickS('hatx', 3.0); this._kickS('t0y', 3.5); this._kickS('t1y', 4.5); this._kickS('t2y', 5.5); break;
-          case 'brake': this.kick(1.1); this._kickS('hatx', -2.6); this._kickS('t0x', -1.5); this._kickS('t1x', -2.0); break;
+          case 'jump': this.kick(-3.0 - (ev.charge || 0) * 2.4); this.wV += 1.6 + (ev.charge || 0) * 9; this.chargeK *= 0.25; this.cling = ev.charge > 0.22 ? 0.6 + ev.charge * 0.4 : 0; break;
+          case 'doubleJump': this.kick(-3.6); this.flipT = 0.5; break;
+          case 'land': this.wV -= CM.clamp((ev.impact || 0) * 0.32, 0, 5.4); this.landK = CM.clamp((ev.impact || 0) / 14, 0, 1); this.nodV += 2.2 + this.landK * 5; this.kick(2.0 + CM.clamp((ev.impact || 0) / 7, 0, 4)); break;
+          case 'bounce': case 'stomp': this.wV += 5; this.kick(-4.4); if (ev.type === 'bounce') this.flipT = 0.4; break;
+          case 'hit': this.kick(2.6); this.recoil(ev, 1); this.rollV += 5; break;
+          case 'bump': this.kick(ev.hard ? 2.4 : 1.2); this.recoil(ev, ev.hard ? 1 : CM.clamp(ev.speed / 9, 0.3, 0.7)); break;
+          case 'headBump': this.kick(3.2); this.hitA = 0.6; this.hitT = 0; this.hitF = 0; this.hitS = 0; break;
+          case 'brake': this.kick(1.1); this.nodV -= 3; break;
           case 'fall': this.hidden = 0.2; break;
-          case 'respawn': this.hidden = 0.16; break;
-          case 'tip': this.kick(2.4); this.tipT = 0.62; this.tipDir = ev.dir || 1;
-            this._kickS('earL', -2.6); this._kickS('earR', -2.6); this._kickS('hatx', 4.0); this._kickS('aLz', 4.2); this._kickS('aRz', 4.2);
-            this._kickS('t0y', 4); this._kickS('t1y', 5); this._kickS('t2y', 6); break;
-          case 'goal': this.cheer = 1; this.cheerT = 0; this.kick(-3.4); this._kickS('earL', -2.5); this._kickS('earR', -2.5); this._kickS('hatx', -3.0); break;
+          case 'respawn': this.hidden = 0.16; this.chains = null; break;
+          case 'goal': this.cheer = 1; this.cheerT = 0; this.kick(-3.4); break;
         }
       }
     }
@@ -11686,7 +11793,9 @@ body {
     var dFace = CM.angleDiff(p.facing, this.prevFacing);
     this.prevFacing = p.facing;
     var turnRate = CM.clamp(dFace / Math.max(dt, 1e-4), -7, 7);
-    this.leanZ = CM.damp(this.leanZ, CM.clamp(-turnRate * 0.075, -0.34, 0.34), 9, dt);
+    this.turnK = CM.damp(this.turnK || 0, CM.clamp(turnRate / 4.5, -1, 1), 9, dt);
+    this.leanV = (this.leanV || 0) + ((-this.turnK * 0.27 - this.leanZ) * 90 - (this.leanV || 0) * 9.5) * dt;
+    this.leanZ = CM.clamp(this.leanZ + this.leanV * dt, -0.34, 0.34);
 
     var sp = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
     var sn = CM.clamp(sp / CM.PHYS.MOVE, 0, 1);
@@ -11714,21 +11823,14 @@ body {
     this.object.position.x += Math.sin(this.t * 83) * 0.011 * tremble;
     this.brakeK = CM.damp(this.brakeK, (p.brakeT && p.brakeT > 0) ? 1 : 0, 16, dt);
     this.boostK = CM.damp(this.boostK, (p.boostT && p.boostT > 0) ? 1 : 0, 6, dt);
-    this.skidK = CM.damp(this.skidK, (p.skidT && p.skidT > 0) ? 1 : 0, 12, dt);
     // 加速前倾 / 松手减速后仰：直接取前进方向的真实加速度
     var fwd = p.vx * Math.sin(p.facing) + p.vz * Math.cos(p.facing);
     this.accK = CM.damp(this.accK, CM.clamp((fwd - this.prevFwd) / dt / 34, -1, 1), 11, dt);
     this.prevFwd = fwd;
     this.airK = CM.damp(this.airK, p.onGround ? 0 : 1, 14, dt);
     this.landK = Math.max(0, this.landK - dt * 3.2);
-    this.stepPh += (sn > 0.04 ? 6 + sn * 15 + this.boostK * 5 : 0) * dt * fwdSign;
+    this.stepPh += (sn > 0.04 ? 5 + sn * 8 + this.boostK * 3 : 0) * dt * fwdSign;
     this.idleT = (p.onGround && sp < 0.2 && !p.charging) ? this.idleT + dt : 0;
-    var wob = p.wobble || 0;
-    // 侧向平衡：瓶盖跟着物理倾斜角晃；翻倒时整只轮子往一侧倒下去再扶正
-    if (this.tipT > 0) this.tipT = Math.max(0, this.tipT - dt);
-    var tipK = this.tipT > 0 ? Math.sin((1 - this.tipT / 0.62) * PI) : 0;
-    var tiltA = CM.clamp(p.tilt || 0, -1.1, 1.1) * 0.9 + tipK * 0.8 * this.tipDir;
-    var wobbleA = Math.sin(t * 26) * wob * 0.13 + Math.sin(t * 17) * this.skidK * 0.16 - Math.sin(t * 19) * this.skidK * 0.1;
 
     /* ---- 瓶盖滚轮（board 组原点=轮心；绕 X 轴向前滚）---- */
     var board = parts.board;
@@ -11749,13 +11851,16 @@ body {
       parts.root.position.set(0, pv - Math.cos(fa) * pv, -Math.sin(fa) * pv);
     }
     board.rotation.x = this.pitch;
-    board.rotation.z = this.leanZ + wobbleA + tiltA + (p.surface === 'ice' && sn > 0.4 ? Math.sin(t * 9) * 0.02 : 0);
+    board.rotation.z = this.leanZ + (p.surface === 'ice' && sn > 0.4 ? Math.sin(t * 9) * 0.02 : 0);
     board.rotation.z += Math.sin(t * 57) * 0.022 * tremble + Math.sin(t * 9) * 0.05 * tremble * tremble;
     // 压扁 / 拉长都以地面为基准：轮底不离地，老鼠跟着轮顶一起升降
     var wsy = 1 + this.wS, flat = CM.clamp(-this.wS / 0.25, 0, 1.2);
     board.scale.set(1 - this.wS * 0.45, wsy, 1 - this.wS * 0.55);
     board.position.y = this.wheelR * (1 - 0.16 * flat * (this.useGLB ? 1 : 0)) * wsy + Math.sin(t * 2.1) * 0.008 * (1 - this.prone) + (p.onGround ? 0 : 0.02);
-    this.drop = this.wheelR * 2 - (board.position.y + this.wheelR * wsy) + 0.04 * flat;
+    var th = this.useGLB ? board.rotation.z : 0, wr = this.wheelR * wsy;
+    board.position.x = -Math.sin(th) * wr; board.position.y -= (1 - Math.cos(th)) * wr;
+    this.topX = -Math.sin(th) * wr * 2; this.topY = -(1 - Math.cos(th)) * wr * 2;
+    this.drop = this.wheelR * 2 - (board.position.y + (1 - Math.cos(th)) * wr + this.wheelR * wsy) + 0.04 * flat;
 
     // 轮子转动（前进时轮面向后滚；冲刺时转得更快）
     var rollDir = p.onGround ? 1 : 0.5;
@@ -11768,7 +11873,7 @@ body {
     var bob = p.onGround
       ? Math.sin(t * 2.4) * 0.010 + Math.abs(Math.sin(this.stepPh)) * 0.028 * sn - this.landK * 0.045
       : 0.03;
-    var bodyPitch = this.accK * 0.5 + sn * 0.12 + this.dashK * 0.34 + this.boostK * 0.24 - this.brakeK * 0.46 - this.skidK * 0.38 + (p.onGround ? 0 : CM.clamp(-p.vy * 0.012, -0.12, 0.2));
+    var bodyPitch = this.accK * 0.5 + sn * 0.12 + this.dashK * 0.34 + this.boostK * 0.24 - this.brakeK * 0.46 + (p.onGround ? 0 : CM.clamp(-p.vy * 0.012, -0.12, 0.2));
     this.hop = 0;
     if (this.cheer > 0) {
       this.cheerT += dt;
@@ -11781,8 +11886,12 @@ body {
     var hw = this.hitA * Math.exp(-this.hitT * 4.5), hs = Math.sin(this.hitT * 17) * hw;
     bodyPitch += hs * this.hitF * 0.8;
     this.bodyRotX = CM.damp(this.bodyRotX, bodyPitch, 8 + hw * 16, dt);
-    // 身体往倾斜的反方向找重心（像人在轮子上左右扭），再加上原有的转弯侧倾
-    this.bodyRotZ = CM.damp(this.bodyRotZ, -this.leanZ * 0.6 - wobbleA * 1.3 - tiltA * 0.55 + Math.sin(this.stepPh) * 0.07 * sn + hs * this.hitS * 0.8 + (p.stun > 0 ? Math.sin(t * 38) * 0.16 * (p.stun / 0.5) : 0), 9, dt);
+    // 身体侧倾：欠阻尼弹簧。轮子往弯里倒，身体往外甩、过头、再晃回来——重心一直在找平衡
+    var rollT = -this.leanZ * 0.95 + hs * this.hitS * 0.8 + (p.stun > 0 ? Math.sin(t * 38) * 0.16 * (p.stun / 0.5) : 0);
+    this.rollV += ((rollT - this.roll) * 95 - this.rollV * 8.5) * dt; this.roll += this.rollV * dt;
+    this.roll = CM.clamp(this.roll, -0.7, 0.7);
+    this.bodyRotZ = this.roll;
+    this.nodV += (-this.nod * 150 - this.nodV * 11) * dt; this.nod += this.nodV * dt;
 
     /* ---- 头 / 耳 ---- */
     var headX = -0.05 + Math.sin(t * 1.7) * 0.025 + (this.cheer > 0 ? -0.18 : 0);
@@ -11817,22 +11926,8 @@ body {
     else if (this.cling > 0.3) eyeY = 1.14;
     earFlapL -= hw * 0.9; earFlapR -= hw * 0.9;
     headX += hs * this.hitF * 0.8; headZ += Math.sin(this.hitT * 11) * hw * 0.35;
-    // 耳朵随机抖一下（发呆时更频繁，跑起来偶尔警觉地一竖）
-    this.twitchT -= dt;
-    if (this.twitchT <= 0) {
-      this.twitchT = (this.idleT > 1.6 ? 1.6 : 3.4) + ((t * 7.3) % 1) * 2.6;
-      this.earTw = 1;
-      var twSide = ((t * 3.1) % 1) < 0.5 ? 'earL' : 'earR';
-      this._kickS(twSide, 7.0);
-    }
-    if (this.earTw > 0) this.earTw = Math.max(0, this.earTw - dt * 5);
-    // 耳朵用弹簧跟随：急加速往后贴、刹车往前甩、落地弹两下，左右有一点点错开
-    var sEarL = this._spring('earL', earFlapL, 120, 7.5, dt);
-    var sEarR = this._spring('earR', earFlapR, 120, 7.5, dt);
-    var sEarSp = this._spring('earSp', earSpread + this.earTw * 0.18, 70, 8, dt);
-
     if (this.useGLB) {
-      this._applyGLB(p, t, dt, { bodyY: bodyY, earFlapL: sEarL, earFlapR: sEarR, earSpread: sEarSp, headX: headX, headY: headY, headZ: headZ, stX: stX, stY: stY, sn: sn, eyeY: eyeY });
+      this._applyGLB(p, t, dt, { bodyY: bodyY, earFlapL: earFlapL, earFlapR: earFlapR, earSpread: earSpread, headX: headX, headY: headY, headZ: headZ, stX: stX, stY: stY, sn: sn, eyeY: eyeY });
     } else {
       var body = parts.body;
       body.position.y = this.standY + bodyY;
@@ -11879,91 +11974,148 @@ body {
     bn.quaternion.copy(bn.userData.restQ).multiply(_bQ);
   }
 
+  /* ---------- 惯性骨链（尾巴 / 耳朵 / 围巾 / 帽尖）----------
+   * 每节骨头的末端是世界坐标里的一个质点：有自己的速度，被弹簧拉向“动画想要的方向”。
+   * 起步会被甩在后面、急停会冲到前面、落地会往下坠一下——全是物理算出来的，不用一条条写。 */
+  var CHAINS = [
+    // 骨头名, 刚度, 相对阻尼, 空气阻力, 重力, 最大偏角, 末端长度
+[['tail0', 260, 13, 0.5, 0, 0.42], ['tail1', 230, 11, 0.6, 0, 0.40], ['tail2', 200, 9.5, 0.7, 0, 0.42], ['tail3', 180, 8.5, 0.8, 0, 0.45], ['tail4', 160, 8, 0.8, 0, 0.48, 0.14]],
+    [['earL', 520, 15, 0.8, 0, 0.42], ['earTipL', 300, 9.5, 1.3, 0, 0.55, 0.17]],
+    [['earR', 480, 14, 0.8, 0, 0.42], ['earTipR', 275, 9, 1.3, 0, 0.55, 0.17]],
+    [['scarfL', 70, 5, 1.7, 0, 1.5, 0.3]],
+    [['scarfR', 84, 5.6, 1.5, 0, 1.5, 0.25]],
+    [['hatTip', 240, 9, 0.8, 0, 0.6], ['hatEnd', 95, 5, 1.4, -2, 1.0, 0.2]]
+  ];
+  var _c = null;
+  function worldOf(bn) { bn.updateMatrix(); bn.matrixWorld.multiplyMatrices(bn.parent.matrixWorld, bn.matrix); }
+  PlayerRig.prototype._runChains = function (b, dt) {
+    if (!_c) _c = { inv: new T.Matrix4(), head: new T.Vector3(), tgt: new T.Vector3(), d: new T.Vector3(), a: new T.Vector3(), q: new T.Quaternion(), back: new T.Vector3(), y: new T.Vector3(0, 1, 0) };
+    var fresh = !this.chains, i, k, s;
+    if (fresh) this.chains = {};
+    b.root.parent.updateWorldMatrix(true, false);
+    worldOf(b.root); worldOf(b.body); worldOf(b.chest); worldOf(b.head);
+    _c.back.set(0, 0, -1).transformDirection(b.root.parent.matrixWorld);
+    var n = Math.max(1, Math.ceil(dt * 100)), h = dt / n;
+    for (i = 0; i < CHAINS.length; i++) {
+      for (k = 0; k < CHAINS[i].length; k++) {
+        var C = CHAINS[i][k], bn = b[C[0]];
+        if (!bn) continue;
+        var nx = CHAINS[i][k + 1], len = nx && b[nx[0]] ? b[nx[0]].position.length() : C[6];
+        _c.head.copy(bn.position).applyMatrix4(bn.parent.matrixWorld);
+        _c.a.copy(_c.y).applyQuaternion(bn.quaternion);                        // 动画想要的方向（父骨骼空间）
+        _c.tgt.copy(_c.a).multiplyScalar(len).add(bn.position).applyMatrix4(bn.parent.matrixWorld);
+        var st = this.chains[C[0]];
+        if (!st || st.h.distanceToSquared(_c.head) > 2.2) st = this.chains[C[0]] = { p: _c.tgt.clone(), v: new T.Vector3(), h: _c.head.clone(), hv: new T.Vector3() };
+        if (fresh) st.v.set(0, 0, 0);
+        // 骨头根部这一帧的速度：平滑一下，掉帧时也不会抽
+        _c.d.copy(_c.head).sub(st.h).divideScalar(dt); st.hv.lerp(_c.d, Math.min(1, dt * 40)); 
+        var ox = st.h.x, oy = st.h.y, oz = st.h.z;
+        for (s = 1; s <= n; s++) {
+          var f = s / n, hx = ox + (_c.head.x - ox) * f, hy = oy + (_c.head.y - oy) * f, hz = oz + (_c.head.z - oz) * f;
+          var gx = _c.tgt.x - _c.head.x + hx, gy = _c.tgt.y - _c.head.y + hy, gz = _c.tgt.z - _c.head.z + hz, P = st.p, V = st.v;
+          V.x += ((gx - P.x) * C[1] - (V.x - st.hv.x) * C[2] - V.x * C[3]) * h;
+          V.y += ((gy - P.y) * C[1] - (V.y - st.hv.y) * C[2] - V.y * C[3] * 0.6 + C[4]) * h;
+          V.z += ((gz - P.z) * C[1] - (V.z - st.hv.z) * C[2] - V.z * C[3]) * h;
+          var px = P.x + V.x * h - hx, py = P.y + V.y * h - hy, pz = P.z + V.z * h - hz, l = Math.sqrt(px * px + py * py + pz * pz) || 1e-4;
+          px = hx + px / l * len; py = hy + py / l * len; pz = hz + pz / l * len;
+          V.set((px - P.x) / h, (py - P.y) / h, (pz - P.z) / h); P.set(px, py, pz);
+        }
+        // 围巾和尾巴不许穿进后背
+        if (i === 0 || i === 3 || i === 4) { var inn = _c.d.copy(st.p).sub(_c.tgt).dot(_c.back); if (inn < 0) st.p.addScaledVector(_c.back, -inn * (i ? 0.92 : 0.6)); }
+        st.h.copy(_c.head);
+        // 转回父骨骼空间，限制最大偏角
+        _c.d.copy(st.p).applyMatrix4(_c.inv.copy(bn.parent.matrixWorld).invert()).sub(bn.position).normalize();
+        var ang = Math.acos(CM.clamp(_c.d.dot(_c.a), -1, 1));
+        _c.q.setFromUnitVectors(_c.a, _c.d);
+        if (ang > C[5]) {
+          _c.q.slerp(_idQ, 1 - C[5] / ang);
+          st.p.copy(_c.a).applyQuaternion(_c.q).multiplyScalar(len).add(bn.position).applyMatrix4(bn.parent.matrixWorld); st.v.lerp(st.hv, 0.4);
+        }
+        bn.quaternion.premultiply(_c.q);
+        worldOf(bn);
+      }
+    }
+  };
+  var _idQ = new T.Quaternion();
+
+  // 平滑随机漂移：几个互不成倍数的慢波叠起来，永远不重复
+  function drift(t, s) { return (Math.sin(t * 0.83 + s) + Math.sin(t * 1.37 + s * 2.1) * 0.7 + Math.sin(t * 2.21 + s * 3.7) * 0.4) / 2.1; }
+
+  /* 手臂按“姿势”驱动：e 抬起角（0 垂下、π/2 平举、π 高举），a 前后角（正 = 往前），b 手肘弯曲 */
+  var _aD = null, _aF, _aI, _aA, _aQ;
+  PlayerRig.prototype._arm = function (b, side, e, a, bend, dt) {
+    var n = side > 0 ? 'L' : 'R', arm = b['arm' + n], fore = b['fore' + n];
+    if (!arm || !fore) return;
+    if (!_aD) { _aD = new T.Vector3(); _aF = new T.Vector3(); _aA = new T.Vector3(); _aQ = new T.Quaternion(); }
+    if (!this._chI) this._chI = b.root.userData.restQ.clone().multiply(b.body.userData.restQ).multiply(b.chest.userData.restQ).invert();
+    e = this._sp('e' + n, e, 120, 11.5, dt); a = this._sp('a' + n, a, 105, 10.5, dt); bend = this._sp('b' + n, bend, 90, 10, dt);
+    e = CM.clamp(e, 0.42, 2.9);
+    _aD.set(side * Math.sin(e) * Math.cos(a), -Math.cos(e), Math.sin(e) * Math.sin(a) + 0.12 * Math.sin(a)).normalize().applyQuaternion(this._chI);
+    var e2 = e + bend * 0.55, a2 = a + bend * 0.8;
+    _aF.set(side * Math.sin(e2) * Math.cos(a2), -Math.cos(e2), Math.sin(e2) * Math.sin(a2) + 0.2 * bend).normalize().applyQuaternion(this._chI);
+    _aA.set(0, 1, 0).applyQuaternion(arm.userData.restQ);
+    arm.quaternion.setFromUnitVectors(_aA, _aD).multiply(arm.userData.restQ);
+    _aF.applyQuaternion(_aQ.copy(arm.quaternion).invert());
+    _aA.set(0, 1, 0).applyQuaternion(fore.userData.restQ);
+    fore.quaternion.setFromUnitVectors(_aA, _aF).multiply(fore.userData.restQ);
+  };
+
   PlayerRig.prototype._applyGLB = function (p, t, dt, v) {
     var b = this.bones;
-    if (!b) return;
-    var sn = v.sn;
-    if (b.body) {
-      var pr = this.prone, ck = this.chargeK, tr = CM.clamp((ck - 0.25) / 0.75, 0, 1);
-      poseBone(b.body, this.bodyRotX * (1 - pr) + 1.0 * pr, 0, this.bodyRotZ * (1 - pr * 0.6) + Math.sin(t * 71) * 0.022 * tr);
-      if (b.body.userData.restY === undefined) b.body.userData.restY = b.body.position.y;
-      b.body.position.y = b.body.userData.restY + v.bodyY - (0.062 + ck * 0.02) * pr;
-      b.body.position.z = -0.27 * pr;
+    if (!b || !b.body || !b.chest || !b.head) return;
+    if (!b.root.userData.restQ) { b.root.userData.restQ = b.root.quaternion.clone(); b.root.userData.restP = b.root.position.clone(); }
+    var sn = v.sn, pr = this.prone, ck = this.chargeK, tr = CM.clamp((ck - 0.25) / 0.75, 0, 1), ph = this.stepPh;
+    var idle = (1 - sn) * (1 - pr) * (1 - this.airK), fall = this.airK * CM.clamp((-p.vy - 3) / 7, 0, 1), rise = this.airK * CM.clamp(p.vy / 6, 0, 1);
+    var fast = CM.clamp(((p.fast || 0) - 1) / 0.45, 0, 1), panic = 0, stun = p.stun > 0 ? Math.min(1, p.stun / 0.35) : 0;
+    // 轮子以着地点为支点倒，老鼠跟着轮顶走
+    b.root.position.x = b.root.userData.restP.x + this.topX; b.root.position.y = b.root.userData.restP.y + this.topY;
+    // 站在轮子上永远在微微找重心：慢漂移 + 换脚时胯部左右送
+    var sway = drift(t, 0) * (0.05 * idle + 0.03) * (1 - pr), hip = Math.sin(ph) * sn * (1 - this.airK);
+    poseBone(b.body, (this.bodyRotX + this.nod * 0.5) * (1 - pr) + 1.0 * pr, hip * 0.07, (this.bodyRotZ + sway + hip * 0.05) * (1 - pr * 0.6) + Math.sin(t * 71) * 0.022 * tr);
+    b.body.position.y = b.body.userData.restY + v.bodyY - (0.062 + ck * 0.02) * pr; b.body.position.z = -0.27 * pr; b.body.position.x = hip * 0.014;
+    this.chestX = CM.damp(this.chestX || 0, this.bodyRotX * 0.35, 8, dt); this.chestZ = CM.damp(this.chestZ || 0, -this.bodyRotZ * 0.42 - sway * 0.5, 7, dt);
+    poseBone(b.chest, (this.chestX + this.nod * 0.4 + Math.sin(t * 2.3) * 0.016) * (1 - pr) + 0.24 * pr, -hip * 0.12, this.chestZ - hip * 0.05);
+    // 头：先往弯里看，身体倒的时候头还想端平
+    this.headX = CM.damp(this.headX || 0, v.headX * 0.8, 7, dt); this.headY = CM.damp(this.headY || 0, v.headY + this.turnK * 0.34, 7, dt); this.headZ = CM.damp(this.headZ || 0, v.headZ - (this.bodyRotZ + this.chestZ) * 0.6 - this.turnK * 0.10, 8, dt);
+    poseBone(b.head, (this.headX + this.nod * 0.7 + drift(t, 5) * 0.03) * (1 - pr) - (1.14 - ck * 0.2) * pr, (this.headY + drift(t, 9) * 0.07 * idle) * (1 - pr), this.headZ + drift(t, 3) * 0.035 + Math.sin(t * 77) * 0.028 * tr);
+
+    // —— 手臂：每种状态一套姿势，弹簧在姿势之间过渡 ——
+    var lean = CM.clamp(this.leanZ / 0.26, -1, 1);
+    for (var s = 1; s >= -1; s -= 2) {
+      var sw = Math.sin(ph) * s, out = CM.clamp(lean * s, 0, 1), inn = CM.clamp(-lean * s, 0, 1);
+      var e = 0.66 + drift(t, 20 + s * 4) * 0.10, a = 0.12 + drift(t, 30 + s * 4) * 0.12, bd = 0.42 + drift(t, 40 + s) * 0.12;   // 放松垂着
+      e += sn * (0.30 + sw * 0.10) + fast * 0.42; a += sn * sw * 0.55 - fast * 0.35; bd += sn * 0.25;                                // 小碎步甩手，越快张得越开
+      e += out * 0.95 + inn * 0.22; a += -inn * 0.25; bd *= 1 - 0.5 * Math.max(out, inn);                                         // 拐弯：外侧手高高扬起，内侧手压低
+      e += rise * 0.95 * (1 - out * 0.5) + fall * (1.0 + Math.sin(t * 15 + s * 1.3) * 0.32); a += rise * 0.25 + fall * Math.cos(t * 15 + s * 1.3) * 0.5;   // 起跳上扬，下落扑腾
+      e = CM.lerp(e, 1.25, this.brakeK); a = CM.lerp(a, 1.0, this.brakeK);                                                          // 急刹：双手往前撑
+      e = CM.lerp(e, 0.95, this.dashK); a = CM.lerp(a, -1.05, this.dashK); bd *= 1 - this.dashK * 0.8;                               // 冲刺：双手往后甩
+      e += panic * (0.7 + Math.sin(t * 17 + s * 1.6) * 0.65) + stun * (0.5 + Math.sin(t * 24 + s) * 0.5); a += (panic + stun) * Math.cos(t * 17 + s * 1.6) * 0.7;
+      if (this.cheer > 0) { e = 2.35 + Math.sin(this.cheerT * 13 + s * 0.9) * 0.3; a = 0.15; bd = 0.35 + Math.sin(this.cheerT * 13) * 0.3; }
+      this._arm(b, s, e, a, bd, dt);
     }
-    if (b.chest) {
-      this.chestX = CM.damp(this.chestX || 0, this.bodyRotX * 0.35 + Math.sin(t * 2.4) * 0.02, 8, dt);
-      this.chestZ = CM.damp(this.chestZ || 0, this.bodyRotZ * 0.4, 8, dt);
-      poseBone(b.chest, this.chestX * (1 - pr) + 0.24 * pr, 0, this.chestZ);
-    }
-    if (b.head) {
-      this.headX = CM.damp(this.headX || 0, v.headX * 0.8, 6, dt);
-      this.headY = CM.damp(this.headY || 0, v.headY, 6, dt);
-      this.headZ = CM.damp(this.headZ || 0, v.headZ, 6, dt);
-      // 头要抬回来看前方；越憋劲下巴越往轮子上压
-      poseBone(b.head, this.headX * (1 - pr) - (1.14 - ck * 0.2) * pr, this.headY * (1 - pr), this.headZ + Math.sin(t * 77) * 0.028 * tr);
-    }
-    var ear = p.charging ? pr * (0.3 + ck * 0.75) : 0;                       // 憋劲时耳朵往两边压平
-    if (b.earL) poseBone(b.earL, v.earFlapL, 0, -v.earSpread * 0.5 - ear);
-    if (b.earR) poseBone(b.earR, v.earFlapR, 0, v.earSpread * 0.5 + ear);
-    // 手臂：走步反向摆臂；失衡时乱划找平衡；上升举起、下落张开；急停前伸；发呆时偶尔挥手；过关欢呼
-    var ph2 = this.stepPh, wb = (p.wobble || 0) + this.skidK + Math.min(0.35, Math.abs(p.tilt || 0) * 0.5);
-    var fastK = CM.clamp(((p.fast || 0) - 1) / 0.5, 0, 1);
-    var lift = -0.32 + sn * 0.3 + this.boostK * 0.35 + this.chargeK * 0.3 - this.brakeK * 0.2 + Math.sin(t * 3.1) * 0.05
-      + this.airK * (p.vy > 0 ? 0.55 : 0.4 + Math.sin(t * 30) * 0.16) + (this.cheer > 0 ? 0.8 : 0);
-    // 高速：双臂张开压住重心；越快越张开，还跟着晃
-    lift += fastK * (0.42 + 0.1 * Math.sin(t * 8.5)) + this.skidK * 0.55;
-    var swing = this.bodyRotX * 0.4 - this.chargeK * 0.45 - Math.max(0, -this.accK) * 0.5 - this.brakeK * 0.35 + this.skidK * 0.55;
-    // 发呆：呼吸轻摆 + 每隔一会儿抬起右手挥一挥
-    var idleK = this.idleT > 1.6 ? Math.min(1, (this.idleT - 1.6) * 1.4) : 0;
-    var waveK = 0, waveY = 0;
-    if (idleK > 0) {
-      waveK = CM.clamp(Math.sin((this.idleT - 2.2) * 1.1) * 2.2, 0, 1);
-      waveY = Math.sin(t * 10) * 0.5 * waveK;
-    }
-    var liftL = lift, liftR = lift + waveK * 0.95;
-    if (this.cheer > 0) { liftL += Math.sin(this.cheerT * 12) * 0.28; liftR -= Math.sin(this.cheerT * 12) * 0.28; }
-    if (p.stun > 0) { var sk2 = p.stun / 0.5; liftL += Math.sin(t * 31) * 0.45 * sk2; liftR += Math.sin(t * 27 + 1) * 0.45 * sk2; }
-    var wig = Math.sin(t * 23), wig2 = Math.cos(t * 23);
-    var swL = swing + Math.sin(ph2) * 0.58 * sn + Math.sin(t * 23) * wb * 0.7;
-    var swR = swing - Math.sin(ph2) * 0.58 * sn - Math.sin(t * 23) * wb * 0.7;
-    var lzL = liftL + wig2 * wb * 0.5, lzR = -liftR + wig2 * wb * 0.5;
-    // 弹簧让手臂的甩动有滞后和回弹（起跳时往上甩、落地往下压一下再弹回来）
-    swL = this._spring('aLx', swL, 95, 9.5, dt); swR = this._spring('aRx', swR, 95, 9.5, dt);
-    lzL = this._spring('aLz', lzL, 85, 8.5, dt); lzR = this._spring('aRz', lzR, 85, 8.5, dt);
-    poseBone(b.armL, swL + Math.sin(t * 3.7) * 0.03 * idleK, 0, lzL);
-    poseBone(b.armR, swR + Math.sin(t * 3.7 + 1) * 0.03 * idleK, waveY, lzR);
-    // 脚：踩着轮面倒腾小碎步（被轮面带着往前 → 抬起 → 收回来），空中蹬腿，刹车时双脚前撑
-    // 抱住轮子：两只手从两侧往下扒住瓶盖
     if (pr > 0.02) this._hug(b, pr);
-    this._foot(b.footL, ph2, sn, 1);
-    this._foot(b.footR, ph2 + PI, sn, -1);
-    // 围巾飘带（向身后飘起，速度越快越平，急停时甩到前面）
-    var stx = 0.08 + sn * 0.3 + this.dashK * 0.25 + this.boostK * 0.3 + Math.max(0, -p.vy) * 0.008 - Math.max(0, p.vy) * 0.003 - this.brakeK * 0.25;
-    var stW = 0.1 + sn * 0.08 + this.boostK * 0.1;
-    poseBone(b.scarfL, this._spring('scL', stx + Math.sin(t * 6) * stW, 130, 10, dt), 0, 0.08 + Math.sin(t * 4.2) * 0.12);
-    poseBone(b.scarfR, this._spring('scR', stx + Math.sin(t * 6 + 1.7) * stW, 130, 10, dt), 0, -0.08 - Math.sin(t * 4.2 + 1.3) * 0.12);
-    // 尾巴：三节链条，节节带弹簧滞后；转身甩向弯外、加速后拖、急停前甩、失衡乱鞭、发呆慢慢摇
-    var turnK = CM.clamp(this.leanZ / 0.34, -1, 1);
-    var tailSpeed = 1.9 + sn * 3.2 + fastK * 2.0;
-    for (var q = 0; q < 3; q++) {
-      var bn = b['tail' + q];
-      if (!bn) continue;
-      var lvl = (q + 1) / 3;
-      var wag = Math.sin(t * tailSpeed - q * 0.95) * (0.14 + sn * 0.24 + fastK * 0.14)
-        + Math.sin(t * 1.35 - q * 0.6) * 0.16 * (0.35 + idleK * 0.65)          // 发呆时的慢摇
-        + Math.sin(t * 2.6 - q * 0.8) * 0.10;
-      var ty = wag - turnK * (0.42 + 0.3 * lvl) + wig * wb * 0.55 * lvl;
-      var tx = Math.sin(t * 3.1 - q * 1.1) * 0.07 + sn * (0.08 + 0.08 * lvl) - this.brakeK * 0.22 * lvl
-        + this.airK * CM.clamp(-p.vy * 0.015, -0.18, 0.22) * lvl + Math.cos(t * 23) * wb * 0.3 * lvl;
-      var tz = Math.sin(t * 1.9 - q * 0.7) * 0.09 + (q === 0 ? 0.06 : 0) - this.boostK * 0.1 * lvl + Math.sin(t * 5.2 - q) * 0.03;
-      var kT = 115 - q * 32, cT = 6.2 - q * 0.9;
-      poseBone(bn, this._spring('t' + q + 'x', tx, kT, cT, dt), this._spring('t' + q + 'y', ty, kT, cT, dt), this._spring('t' + q + 'z', tz, kT, cT, dt));
+    this._foot(b.footL, ph, sn, 1); this._foot(b.footR, ph + PI, sn, -1);
+
+    // —— 耳朵 / 尾巴 / 围巾 / 帽尖：先给一个“想去的方向”，剩下交给惯性 ——
+    this.twitchT -= dt;
+    if (this.twitchT <= 0) { this.twitchT = 1.6 + Math.random() * 3.2; this.tw = 0.22; this.twS = Math.random() < 0.5 ? 'L' : 'R'; }
+    this.tw = Math.max(0, (this.tw || 0) - dt);
+    var flat = p.charging ? pr * (0.3 + ck * 0.75) : 0, twk = this.tw > 0 ? Math.sin(this.tw / 0.22 * PI * 3) * 0.3 : 0;
+    ['L', 'R'].forEach(function (n) {
+      var sd = n === 'L' ? 1 : -1, x = v['earFlap' + n] + 0.12, q = this.twS === n ? twk : 0;
+      poseBone(b['ear' + n], x * 0.6, 0, -sd * (0.10 + flat * 0.7 + stun * 0.25) + q * 0.5);
+      poseBone(b['earTip' + n], x * 0.7 - fall * 0.2, 0, -sd * (0.05 + flat * 0.5) + q);
+    }, this);
+    // 尾巴：一道波从根部传到尾尖；拐弯时反方向甩出去压重心
+    var w = 1.7 + sn * 3.6, am = 0.10 + sn * 0.10 + panic * 0.25;
+    for (var i = 0; i < 5; i++) {
+      var lag = i * 0.85, wave = Math.sin(t * w - lag) * am * (0.5 + i * 0.22) + drift(t - i * 0.25, 60) * 0.12;
+      poseBone(b['tail' + i], Math.sin(t * w * 0.5 - lag) * 0.05 + (i === 0 ? sn * 0.12 - this.prone * 0.35 : -idle * 0.05), 0, wave + this.turnK * (i < 2 ? 0.30 : 0.16));
     }
-    // 圣诞帽帽尖：跟着加速后仰、刹车前甩、落地压一下再弹起（独立骨骼，弹性比头和身体慢半拍）
-    var hatTgtX = -0.10 - this.accK * 0.5 - sn * 0.16 - this.boostK * 0.22 + this.brakeK * 0.4 - this.airK * CM.clamp(p.vy * 0.03, -0.3, 0.3) + this.cheer * Math.sin(this.cheerT * 9) * 0.18;
-    var hatTgtZ = -this.bodyRotZ * 0.6 + Math.sin(t * 2.1) * 0.08 + wig * wb * 0.45 + Math.sin(t * 2.6) * 0.05;
-    if (b.hatTip) poseBone(b.hatTip, this._spring('hatx', hatTgtX, 150, 6.5, dt), 0, this._spring('hatz', hatTgtZ, 140, 6, dt));
-    // 眨眼（眼骨沿自身 Y 轴压扁）
+    poseBone(b.scarfL, 0.16 + sn * 0.22, 0, 0.06 + Math.sin(t * 7.3) * 0.08 * sn); poseBone(b.scarfR, 0.13 + sn * 0.20, 0, -0.06 + Math.sin(t * 6.1 + 1) * 0.08 * sn);
+    poseBone(b.hatTip, 0, 0, 0); poseBone(b.hatEnd, 0, 0, 0);
+    this._runChains(b, dt);
+
     if (b.eyeL) b.eyeL.scale.y = CM.damp(b.eyeL.scale.y, v.eyeY, 28, dt);
     if (b.eyeR) b.eyeR.scale.y = b.eyeL ? b.eyeL.scale.y : v.eyeY;
   };
@@ -11981,6 +12133,8 @@ body {
       _hY.set(0, 1, 0).applyQuaternion(arm.quaternion);
       _hQ.setFromUnitVectors(_hY, _hT).multiply(arm.quaternion);
       arm.quaternion.slerp(_hQ, Math.min(1, w));
+      var fr = s > 0 ? b.foreL : b.foreR;
+      if (fr && fr.userData.restQ) fr.quaternion.slerp(_hQ.copy(fr.userData.restQ), Math.min(1, w));
     }
   };
 
@@ -12195,21 +12349,23 @@ body {
     btn.style.setProperty('--cd', k.toFixed(3));
     btn.classList.toggle('cooling', k > 0.001);
   }
-  // 速度 / 平衡指示：速度超过常速（加速带 / 冲刺）时出现，越红越危险
-  function updateBalanceUi() {
-    var el = $('hud-balance');
+  // 芝士能量条 + 连击数：平时攒能量，满了变成狂热倒计时
+  var fvLast = '';
+  function updateFeverUi() {
+    var el = $('hud-fever'), cb = $('hud-combo');
     if (!el || !G.sim || !G.sim.player) return;
-    var p = G.sim.player;
-    var tilt = p.tilt || 0, wn = Math.abs(tilt) / CM.PHYS.TILT_MAX;
-    var wob = p.wobble || 0, norm = p.fast || 0;
-    var show = wn > 0.35 || wob > 0.02 || norm > 1.02;
-    el.classList.toggle('show', show);
-    if (!show) return;
-    var fill = $('hud-balance-fill');
-    if (fill) fill.style.transform = 'scaleX(' + CM.clamp(wn, 0, 1).toFixed(3) + ')';
-    el.classList.toggle('danger', wn > 0.68 || wob > 0.55);
-    el.classList.toggle('skid', (p.tipT || 0) > 0);
-    el.classList.toggle('right', tilt > 0);
+    var p = G.sim.player, on = p.fever > 0, k = on ? p.fever / CM.PHYS.FEVER_TIME : p.energy;
+    var fill = $('hud-fever-fill');
+    if (fill) fill.style.transform = 'scaleX(' + CM.clamp(k, 0, 1).toFixed(3) + ')';
+    el.classList.toggle('on', on); el.classList.toggle('near', !on && k > 0.75);
+    if (appEl) appEl.classList.toggle('fever', on);
+    if (cb) {
+      var show = p.combo >= 3, key = show ? String(p.combo) : '';
+      cb.classList.toggle('show', show);
+      if (show && key !== fvLast) { setText('hud-combo-n', key); cb.classList.remove('bump'); void cb.offsetWidth; cb.classList.add('bump'); }
+      fvLast = key;
+      cb.style.setProperty('--left', CM.clamp(p.comboT / CM.PHYS.COMBO_TIME, 0, 1).toFixed(3));
+    }
   }
   // 跳跃键蓄力环
   function updateChargeUi() {
@@ -12539,8 +12695,11 @@ body {
       case 'doubleJump': CM.Audio.play('doubleJump'); CM.Audio.squeak('flip'); break;
       case 'chargeFull': CM.Audio.play('chargeFull'); CM.Audio.squeak('strain'); haptic(15); break;
       case 'brake': CM.Audio.play('brake'); CM.Audio.squeak('effort'); hideHint(); break;
-      case 'skid': CM.Audio.play('skid'); CM.Audio.squeak('panic'); showToast('打滑啦！高速转弯要收着点，或按反方向刹车 🛑'); break;
-      case 'tip': hitStop(0.07); CM.Audio.play('skid'); CM.Audio.play('bonk'); CM.Audio.squeak('oof'); haptic([30, 30, 60]); showToast('歪过头翻倒啦！记得往反方向找平衡'); break;
+      case 'cheese': CM.Audio.cheese(ev.combo); if (ev.combo % 10 === 0) { floatText(ev.combo + ' 连击！', ev.x, ev.y + 0.9, ev.z, 'good'); haptic(14); } break;
+      case 'stomp': CM.Audio.play('stomp'); CM.Audio.squeak('whee'); hitStop(0.055); haptic([22, 18, 30]); floatText('踩扁！', ev.x, ev.y + 1.2, ev.z, 'big'); hideHint(); break;
+      case 'smash': CM.Audio.play('smash'); hitStop(0.045); haptic([30, 15, 25]); floatText(ev.kind === 'ball' ? '粉碎！' : '撞飞！', ev.x, ev.y + 1, ev.z, 'big'); break;
+      case 'fever': CM.Audio.play('fever'); CM.Audio.squeak('cheer'); hitStop(0.12); haptic([20, 30, 20, 30, 60]); showToast('芝士狂热！什么都撞得碎，芝士自己飞过来 🧀', 2200); break;
+      case 'feverEnd': CM.Audio.play('feverEnd'); break;
       case 'dash': CM.Audio.play('dash'); CM.Audio.squeak('effort'); hideHint(); break;
       case 'boost': CM.Audio.play('boost'); CM.Audio.squeak('whee'); hideHint(); showToast('加速带！速度提升 ⚡'); break;
       case 'wind': CM.Audio.play('wind'); hideHint(); showToast('逆风带：顶着风往前走，或按冲刺冲过去 🌬'); break;
@@ -12554,7 +12713,8 @@ body {
         hitStop(0.085); haptic(ev.kind === 'trap' ? [35, 30, 70] : [70, 25, 30]);
         if (ev.x !== undefined) floatText(ev.kind === 'trap' ? '啪！' : '咚！', ev.x, ev.y + 1.9, ev.z, 'big');
         CM.Audio.squeak('ouch'); flashVignette();
-        if (ev.kind === 'trap') showToast('捕鼠夹！绕开它，或者跳过去 🧀');
+        if (ev.kind === 'trap') showToast('捕鼠夹！绕开它，或者跳过去');
+        if (ev.kind === 'soldier') showToast('从头顶踩下去，或者冲刺撞飞它！');
         break;
       case 'fall':
 CM.Audio.play('fall'); CM.Audio.squeak('fall'); haptic(60);
@@ -12595,6 +12755,8 @@ CM.Audio.play('fall'); CM.Audio.squeak('fall'); haptic(60);
     setText('result-time', CM.fmtTime(res.time));
     setText('result-gifts', res.collected + '/' + res.total);
     setText('result-falls', res.falls + ' 次');
+    setText('result-cheese', (res.cheese || 0) + '/' + (res.cheeseTotal || 0));
+    setText('result-combo', '×' + (res.maxCombo || 0));
     setText('result-best', CM.fmtTime(G.save.bestTime[i]));
     var newEl = $('result-new');
     if (newEl) {
@@ -12702,6 +12864,7 @@ CM.Audio.play('fall'); CM.Audio.squeak('fall'); haptic(60);
     G.world.camYaw = 0;
     G.world.camYawCur = 0;
     G.world.buildLevel(level);
+    if (!G.manual && G.world.prewarm) G.world.prewarm();
     setText('hud-level-name', level.name);
     G._zStart = level.spawn.z;
     G._zGoal = level.goal.z;
@@ -12904,7 +13067,6 @@ CM.Audio.play('fall'); CM.Audio.squeak('fall'); haptic(60);
           if (q.run === '1') keys.up = true;
           if (q.turn === '1' || q.turn === 'left') keys.left = true;   // 截图用：按住转向，看倾斜姿态
           if (q.turn === 'right') keys.right = true;
-          if (q.tilt) G._forceTilt = CM.clamp(parseFloat(q.tilt) || 0, -0.9, 0.9);   // 截图用：固定倾斜角
           if (q.dash) dashQueued = true;
           if (q.charge) {                              // &charge=秒 按住蓄力；&air=秒 松手后再快进
             for (var c0 = 0; c0 < 20; c0++) G.tick(1 / 60);
@@ -12966,7 +13128,6 @@ CM.Audio.play('fall'); CM.Audio.squeak('fall'); haptic(60);
         var h = rem > (1 / 60) ? (1 / 60) : rem;
         rem -= h;
         sim.step(h, buildInput());
-        if (G._forceTilt) { sim.player.tilt = G._forceTilt; sim.player.tiltV = 0; sim.player.tipT = 0; }   // 截图用
         var raw = sim.events;
         if (raw.length) {
           for (var i = 0; i < raw.length; i++) {
@@ -12982,7 +13143,7 @@ CM.Audio.play('fall'); CM.Audio.squeak('fall'); haptic(60);
       updateHudTime();
       updateHudProgress();
       updateDashUi();
-      updateBalanceUi();
+      updateFeverUi();
       updateChargeUi();
       if (cam.id === null && world.camYaw !== 0) world.camYaw = CM.damp(world.camYaw, 0, 1.5, dt);
       world.sync(dt, sim, world.camera, events);
